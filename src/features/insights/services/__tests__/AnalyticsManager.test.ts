@@ -47,6 +47,15 @@ describe('AnalyticsManager', () => {
         percentage: 50,
       },
     ]);
+    (AnalyticsService.getCategoryIncomes as jest.Mock).mockResolvedValue([
+      {
+        categoryId: 'i1',
+        categoryName: 'Salary',
+        amount: 2000,
+        color: '#22C55E',
+        percentage: 100,
+      },
+    ]);
     (AnalyticsService.getSpendingDays as jest.Mock).mockResolvedValue(12);
     (AnalyticsService.getBudgetAdherence as jest.Mock).mockResolvedValue([]);
     (InsightEngine.generateInsights as jest.Mock).mockReturnValue([
@@ -69,6 +78,8 @@ describe('AnalyticsManager', () => {
     );
 
     expect(report.currentMonth).toEqual(dummyMetrics);
+    expect(report.previousCategoryIncomes).toHaveLength(1);
+    expect(report.previousCategoryIncomes[0].categoryId).toBe('i1');
     expect(report.spendingDays).toBe(12);
     expect(report.hasEnoughHistory).toBe(true);
     expect(report.hasComparisonData).toBe(true);
@@ -131,5 +142,24 @@ describe('AnalyticsManager', () => {
 
     expect(report).toBeDefined();
     expect(AnalyticsService.getMonthlyMetrics).toHaveBeenCalled();
+  });
+
+  it('sets previousCategoryIncomes to empty array for allTime range', async () => {
+    const allTimeRange: DateRange = {
+      type: 'allTime',
+      startDate: new Date(2020, 0, 1),
+      endDate: new Date(2026, 2, 31),
+    };
+
+    mockDb.getFirstAsync.mockResolvedValueOnce(null);
+
+    const report = await AnalyticsManager.generateFullReport(
+      'en',
+      allTimeRange,
+      1,
+    );
+
+    expect(report.previousCategoryIncomes).toEqual([]);
+    expect(AnalyticsService.getCategoryIncomes).not.toHaveBeenCalled();
   });
 });

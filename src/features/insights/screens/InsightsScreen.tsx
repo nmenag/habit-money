@@ -1,4 +1,4 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { format } from 'date-fns';
 import React, { useMemo } from 'react';
 import {
@@ -7,49 +7,48 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { BarChart, PieChart } from 'react-native-chart-kit';
+import { BarChart } from 'react-native-chart-kit';
 import { Card, ProgressBar, Text, useTheme } from 'react-native-paper';
-import { getValidCategoryIcon } from '../../../constants';
 import { BannerAdComponent } from '../../../shared/components/BannerAdComponent';
 import { FilterBar } from '../../transactions/components/FilterBar';
 import { useFilterStore } from '../../../store/useFilterStore';
 import { useStore, useTranslation } from '../../../store/useStore';
+import { Category } from '../../../store/types';
 import { AppTheme, chartColors } from '../../../theme/theme';
+import { addAlpha } from '../../../utils/colorUtils';
 import { isInRange } from '../../../utils/dateFilters';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fontScale, moderateScale } from '../../../utils/responsive';
-import { calculateCategoryGrowth } from '../../../utils/categoryGrowth';
 import { isAdjustmentTransaction } from '../../../utils/transactionUtils';
+import {
+  CategoryBreakdownCard,
+  CategoryBreakdownItem,
+} from '../components/CategoryBreakdownCard';
 import { TipsCarousel } from '../components/TipsCarousel';
 
-const addAlpha = (
-  color: string | undefined,
-  opacity: number,
-  fallbackHex: string,
-) => {
-  let resolvedColor = color || fallbackHex;
-
-  if (typeof resolvedColor !== 'string') {
-    resolvedColor = fallbackHex;
-  }
-
-  if (resolvedColor.startsWith('rgb')) {
-    const match = resolvedColor.match(/\d+/g);
-    if (match && match.length >= 3) {
-      return `rgba(${match[0]}, ${match[1]}, ${match[2]}, ${opacity})`;
-    }
-  }
-
-  if (!resolvedColor.startsWith('#')) {
-    resolvedColor = fallbackHex;
-  }
-
-  const hex = resolvedColor.replace('#', '');
-  const alpha = Math.round(opacity * 255)
-    .toString(16)
-    .padStart(2, '0');
-  return `#${hex}${alpha}`;
+const buildCategoryBreakdown = (
+  totalsByCategory: Record<string, number>,
+  total: number,
+  categories: Category[],
+  getName: (category?: Category) => string,
+): CategoryBreakdownItem[] => {
+  let colorIdx = 0;
+  return Object.entries(totalsByCategory)
+    .map(([catId, amount]) => {
+      const cat = categories.find((c) => c.id === catId);
+      const color = cat?.color || chartColors[colorIdx++ % chartColors.length];
+      const pct = total > 0 ? (amount / total) * 100 : 0;
+      return {
+        id: catId,
+        name: getName(cat),
+        amount,
+        color,
+        icon: cat?.icon,
+        percentage: pct.toFixed(1),
+      };
+    })
+    .sort((a, b) => b.amount - a.amount);
 };
 
 export const InsightsScreen = () => {
@@ -58,12 +57,11 @@ export const InsightsScreen = () => {
   const analyticsReport = useStore((s) => s.analyticsReport);
   const formatCurrency = useStore((s) => s.formatCurrency);
   const currencySymbol = useStore((s) => s.currencySymbol);
-  const currency = useStore((s) => s.currency);
   const loadFullData = useStore((s) => s.loadFullData);
   const checkAndShowAd = useStore((s) => s.checkAndShowAd);
   const refreshAnalytics = useStore((s) => s.refreshAnalytics);
 
-  const { t, translateName, language } = useTranslation();
+  const { t, translateName } = useTranslation();
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);
   const selectedRange = useFilterStore((s) => s.selectedRange);
@@ -102,10 +100,15 @@ export const InsightsScreen = () => {
     let totalIncome = 0;
     let totalExpenses = 0;
     const catExpMap: Record<string, number> = {};
+    const catIncMap: Record<string, number> = {};
 
     inRange.forEach((tx) => {
       if (tx.type === 'income') {
         totalIncome += tx.amount;
+        if (tx.categoryId) {
+          catIncMap[tx.categoryId] =
+            (catIncMap[tx.categoryId] || 0) + tx.amount;
+        }
       } else if (tx.type === 'expense') {
         totalExpenses += tx.amount;
         if (tx.categoryId) {
@@ -124,23 +127,20 @@ export const InsightsScreen = () => {
       totalIncome > 0 ? ((totalIncome - totalExpenses) / totalIncome) * 100 : 0;
     const netCashFlow = totalIncome - totalExpenses;
 
-    let colorIdx = 0;
-    const categoryBreakdown = Object.entries(catExpMap)
-      .map(([catId, amount]) => {
-        const cat = categories.find((c) => c.id === catId);
-        const color =
-          cat?.color || chartColors[colorIdx++ % chartColors.length];
-        const pct = totalExpenses > 0 ? (amount / totalExpenses) * 100 : 0;
-        return {
-          id: catId,
-          name: cat?.name ? translateName(cat.name) : t('other'),
-          amount,
-          color,
-          icon: cat?.icon,
-          percentage: pct.toFixed(1),
-        };
-      })
-      .sort((a, b) => b.amount - a.amount);
+    const getName = (cat?: Category): string =>
+      cat?.name ? translateName(cat.name) : t('other');
+    const categoryBreakdown = buildCategoryBreakdown(
+      catExpMap,
+      totalExpenses,
+      categories,
+      getName,
+    );
+    const incomeBreakdown = buildCategoryBreakdown(
+      catIncMap,
+      totalIncome,
+      categories,
+      getName,
+    );
 
     const txCount = inRange.length;
     const spendingDays = new Set(
@@ -157,6 +157,7 @@ export const InsightsScreen = () => {
       rawSavingsRate,
       netCashFlow,
       categoryBreakdown,
+      incomeBreakdown,
       txCount,
       spendingDays,
     };
@@ -185,18 +186,6 @@ export const InsightsScreen = () => {
   const comparisonMode = analyticsReport?.comparisonMode ?? 'none';
   const absoluteDifference = analyticsReport?.absoluteDifference ?? 0;
 
-  const pieData = useMemo(
-    () =>
-      filtered.categoryBreakdown.map((ce) => ({
-        name: translateName(ce.name),
-        population: ce.amount,
-        color: ce.color,
-        legendFontColor: theme.colors.onSurfaceVariant,
-        legendFontSize: 11,
-      })),
-    [filtered.categoryBreakdown, translateName, theme.colors.onSurfaceVariant],
-  );
-
   const rangeLabel = useMemo(() => {
     const { type, startDate, endDate } = selectedRange;
     if (type === 'today') return t('filterToday' as any);
@@ -220,155 +209,6 @@ export const InsightsScreen = () => {
       useShadowColorFromDataset: false,
     }),
     [theme.colors],
-  );
-
-  const memoizedPieChart = useMemo(() => {
-    if (pieData.length === 0) return null;
-    return (
-      <PieChart
-        data={pieData.map((d) => ({
-          ...d,
-          name: '',
-          population: parseFloat(
-            ((d.population / filtered.totalExpenses) * 100).toFixed(1),
-          ),
-        }))}
-        width={chartWidth}
-        height={200}
-        chartConfig={{
-          color: (opacity = 1) => `rgba(0,0,0,${opacity})`,
-        }}
-        accessor="population"
-        backgroundColor="transparent"
-        paddingLeft="50"
-        absolute
-        hasLegend={false}
-      />
-    );
-  }, [pieData, filtered.totalExpenses, chartWidth]);
-
-  const memoizedLegend = useMemo(
-    () => (
-      <View style={styles.legendList}>
-        {filtered.categoryBreakdown.map((item, i) => {
-          const prevCat = analyticsReport?.previousCategoryExpenses?.find(
-            (p) => p.categoryId === item.id,
-          );
-          const growth = calculateCategoryGrowth({
-            currentSpending: item.amount,
-            previousMonthTotal: prevCat ? prevCat.amount : 0,
-            currencyCode: currency,
-            language,
-          });
-
-          const isAllTime = selectedRange.type === 'allTime';
-          const badgeText =
-            isAllTime && growth.status === 'new'
-              ? null
-              : growth.growthPercentageBadge || growth.statusLabel;
-
-          let badgeBg = addAlpha(
-            theme.colors.onSurfaceVariant,
-            0.08,
-            '#64748B',
-          );
-          let badgeColor = theme.colors.onSurfaceVariant;
-
-          if (growth.status === 'new') {
-            badgeBg = addAlpha(theme.colors.primary, 0.12, '#22C55E');
-            badgeColor = theme.colors.primary;
-          } else if (growth.status === 'no_spend') {
-            badgeBg = addAlpha(theme.colors.income, 0.12, '#16A34A');
-            badgeColor = theme.colors.income;
-          } else if (growth.status === 'normal') {
-            if (
-              growth.displayGrowthPercentage !== null &&
-              growth.displayGrowthPercentage > 0
-            ) {
-              badgeBg = addAlpha(theme.colors.error, 0.12, '#EF4444');
-              badgeColor = theme.colors.error;
-            } else if (
-              growth.displayGrowthPercentage !== null &&
-              growth.displayGrowthPercentage < 0
-            ) {
-              badgeBg = addAlpha(theme.colors.income, 0.12, '#16A34A');
-              badgeColor = theme.colors.income;
-            }
-          }
-
-          return (
-            <View key={i} style={styles.legendRow}>
-              <View
-                style={[
-                  styles.legendIconContainer,
-                  {
-                    backgroundColor: addAlpha(item.color, 0.08, '#64748B'),
-                    borderColor: addAlpha(item.color, 0.17, '#64748B'),
-                    borderWidth: 1,
-                  },
-                ]}
-              >
-                <MaterialCommunityIcons
-                  name={getValidCategoryIcon(item.icon) as any}
-                  size={14}
-                  color={item.color}
-                />
-              </View>
-              <Text style={styles.legendName} numberOfLines={1}>
-                {item.name}
-              </Text>
-              {badgeText && (
-                <View
-                  style={[styles.growthBadge, { backgroundColor: badgeBg }]}
-                >
-                  <Text style={[styles.growthBadgeText, { color: badgeColor }]}>
-                    {badgeText}
-                  </Text>
-                </View>
-              )}
-              <Text
-                style={{
-                  fontFamily: 'Inter-Medium',
-                  color: theme.colors.onSurfaceVariant,
-                  fontWeight: '500',
-                  fontSize: 12,
-                  marginLeft: 4,
-                }}
-              >
-                {item.percentage}%
-              </Text>
-              <Text
-                style={[
-                  styles.legendAmount,
-                  {
-                    fontFamily: 'Inter-Medium',
-                    fontWeight: '500',
-                    color: theme.colors.onSurface,
-                    flexShrink: 1,
-                    textAlign: 'right',
-                    fontSize: 13,
-                  },
-                ]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {formatCurrency(item.amount)}
-              </Text>
-            </View>
-          );
-        })}
-      </View>
-    ),
-    [
-      filtered.categoryBreakdown,
-      analyticsReport,
-      currency,
-      language,
-      theme.colors,
-      formatCurrency,
-      styles,
-      selectedRange,
-    ],
   );
 
   const memoizedBarChart = useMemo(() => {
@@ -674,36 +514,19 @@ export const InsightsScreen = () => {
     </View>
   );
 
-  const pieChartCard = pieData.length > 0 && (
-    <Card
-      style={[
-        styles.card,
-        {
-          borderColor: theme.colors.outlineVariant,
-          borderWidth: 1,
-        },
-      ]}
-      mode="contained"
-      accessible={true}
-      accessibilityLabel={`${t('chartTitle')}. ${t('categoryPieChartDescription')}`}
-    >
-      <Card.Content>
-        <Text
-          style={[
-            styles.chartTitle,
-            {
-              color: theme.colors.onSurface,
-              fontFamily: 'Inter-SemiBold',
-              fontWeight: '600',
-            },
-          ]}
-        >
-          {t('chartTitle')}
-        </Text>
-        {memoizedPieChart}
-        {memoizedLegend}
-      </Card.Content>
-    </Card>
+  const isAllTime = selectedRange.type === 'allTime';
+
+  const categoryBreakdownCard = (
+    <CategoryBreakdownCard
+      expenseItems={filtered.categoryBreakdown}
+      totalExpenses={filtered.totalExpenses}
+      previousExpenseItems={analyticsReport?.previousCategoryExpenses ?? []}
+      incomeItems={filtered.incomeBreakdown}
+      totalIncome={filtered.totalIncome}
+      previousIncomeItems={analyticsReport?.previousCategoryIncomes ?? []}
+      chartWidth={chartWidth}
+      isAllTime={isAllTime}
+    />
   );
 
   const barChartCard = barData && (
@@ -880,7 +703,7 @@ export const InsightsScreen = () => {
         <View style={styles.gridContainer}>
           <View style={styles.gridColumn}>
             {summarySection}
-            {pieChartCard}
+            {categoryBreakdownCard}
           </View>
           <View style={styles.gridColumn}>
             {barChartCard}
@@ -892,7 +715,7 @@ export const InsightsScreen = () => {
     return (
       <View style={styles.singleColumn}>
         {summarySection}
-        {pieChartCard}
+        {categoryBreakdownCard}
         {barChartCard}
         {insightsSection}
       </View>

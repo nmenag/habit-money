@@ -39,6 +39,7 @@ export interface AnalyticsReport {
   previousCalendarMonth: MonthlyMetrics;
   categoryExpenses: CategoryExpense[];
   previousCategoryExpenses: CategoryExpense[];
+  previousCategoryIncomes: CategoryExpense[];
   budgets: {
     categoryId: string;
     categoryName: string;

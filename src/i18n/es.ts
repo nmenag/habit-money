@@ -11,6 +11,7 @@ export const es = {
   goals: 'Metas',
   manageGoals: 'Gestionar Metas',
   chartTitle: 'Gastos por Categoría (Este Mes)',
+  incomeChartTitle: 'Ingresos por Categoría (Este Mes)',
 
   totalBalance: 'Balance Total',
   viewAll: 'Ver Todo',
@@ -340,6 +341,8 @@ export const es = {
   filters: 'Filtros',
   clearFilters: 'Limpiar',
   noDataForPeriod: 'Sin datos para este periodo',
+  noExpensesForPeriod: 'Sin gastos en este período',
+  noIncomeForPeriod: 'Sin ingresos en este período',
   basedOnLastMonths: '(Basado en los últimos 2 meses completos)',
   aboutApp: 'Sobre la App',
   privacyPolicy: 'Política de Privacidad',
@@ -544,6 +547,7 @@ export const es = {
 
   growthLabelNew: 'Nuevo',
   growthLabelNoSpend: 'Sin gastos este mes',
+  growthLabelNoIncome: 'Sin ingresos este período',
   growthLabelOccasional: 'Gasto ocasional',
 
   details: 'Detalles del Cálculo',
@@ -570,6 +574,8 @@ export const es = {
   tipInitialGoalOneMonth: '🎯 Fija una meta inicial de 1 mes y ve escalando.',
   categoryPieChartDescription:
     'Gráfico circular que muestra el desglose de gastos por categoría',
+  incomePieChartDescription:
+    'Gráfico circular que muestra los ingresos por categoría',
   monthlyBarChartDescription:
     'Gráfico de barras que muestra la comparación mensual de gastos',
   transactionSingle: 'transacción',

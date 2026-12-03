@@ -81,8 +81,17 @@ export class AnalyticsService {
     };
   }
 
-  static async getCategoryExpenses(
+  static getCategoryExpenses(range: DateRange): Promise<CategoryExpense[]> {
+    return this.getCategoryTotals(range, 'expense');
+  }
+
+  static getCategoryIncomes(range: DateRange): Promise<CategoryExpense[]> {
+    return this.getCategoryTotals(range, 'income');
+  }
+
+  private static async getCategoryTotals(
     range: DateRange,
+    type: 'income' | 'expense',
   ): Promise<CategoryExpense[]> {
     const db = getDb();
     const { start, end } = this.formatDateRange(range);
@@ -101,20 +110,20 @@ export class AnalyticsService {
         MAX(c.color) as color
       FROM transactions t
       JOIN categories c ON t.categoryId = c.id
-      WHERE t.type = 'expense'
+      WHERE t.type = ?
         AND (t.note IS NULL OR t.note NOT IN ('Balance Adjustment', 'Ajuste de Saldo'))
         AND t.date >= ? AND t.date <= ?
       GROUP BY c.id
       ORDER BY amount DESC
     `,
-      [start, end],
+      [type, start, end],
     );
 
-    const totalExpense = rows.reduce((sum, row) => sum + row.amount, 0);
+    const total = rows.reduce((sum, row) => sum + row.amount, 0);
 
     return rows.map((row) => ({
       ...row,
-      percentage: totalExpense > 0 ? (row.amount / totalExpense) * 100 : 0,
+      percentage: total > 0 ? (row.amount / total) * 100 : 0,
     }));
   }
 
