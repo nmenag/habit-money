@@ -107,6 +107,11 @@ describe('AnalyticsService', () => {
 
       const result = await AnalyticsService.getCategoryExpenses(mockRange);
 
+      expect(mockDb.getAllAsync).toHaveBeenCalledWith(expect.any(String), [
+        'expense',
+        expect.any(String),
+        expect.any(String),
+      ]);
       expect(result).toHaveLength(2);
       expect(result[0]).toEqual({
         categoryId: 'cat-1',
@@ -128,6 +133,55 @@ describe('AnalyticsService', () => {
       mockDb.getAllAsync.mockResolvedValueOnce([]);
 
       const result = await AnalyticsService.getCategoryExpenses(mockRange);
+      expect(result).toEqual([]);
+    });
+  });
+
+  describe('getCategoryIncomes', () => {
+    it('returns income categories with correctly calculated percentage of total income', async () => {
+      mockDb.getAllAsync.mockResolvedValueOnce([
+        {
+          categoryId: 'inc-1',
+          categoryName: 'Salary',
+          amount: 4000,
+          color: '#22C55E',
+        },
+        {
+          categoryId: 'inc-2',
+          categoryName: 'Freelance',
+          amount: 1000,
+          color: '#3B82F6',
+        },
+      ]);
+
+      const result = await AnalyticsService.getCategoryIncomes(mockRange);
+
+      expect(mockDb.getAllAsync).toHaveBeenCalledWith(expect.any(String), [
+        'income',
+        expect.any(String),
+        expect.any(String),
+      ]);
+      expect(result).toHaveLength(2);
+      expect(result[0]).toEqual({
+        categoryId: 'inc-1',
+        categoryName: 'Salary',
+        amount: 4000,
+        color: '#22C55E',
+        percentage: 80,
+      });
+      expect(result[1]).toEqual({
+        categoryId: 'inc-2',
+        categoryName: 'Freelance',
+        amount: 1000,
+        color: '#3B82F6',
+        percentage: 20,
+      });
+    });
+
+    it('handles empty results and returns empty array', async () => {
+      mockDb.getAllAsync.mockResolvedValueOnce([]);
+
+      const result = await AnalyticsService.getCategoryIncomes(mockRange);
       expect(result).toEqual([]);
     });
   });

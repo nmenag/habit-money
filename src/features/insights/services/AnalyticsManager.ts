@@ -8,7 +8,7 @@ import {
 } from '../../../utils/dateFilters';
 import { AnalyticsService } from './AnalyticsService';
 import { InsightEngine } from './InsightEngine';
-import { AnalyticsReport } from './types';
+import { AnalyticsReport, CategoryExpense } from './types';
 
 export class AnalyticsManager {
   static async generateFullReport(
@@ -29,13 +29,16 @@ export class AnalyticsManager {
       savings: 0,
       savingsRate: 0,
     };
-    let previousCategoryExpenses: any[] = [];
+    let previousCategoryExpenses: CategoryExpense[] = [];
+    let previousCategoryIncomes: CategoryExpense[] = [];
 
     const prevRange = getPreviousPeriodRange(range, cycleStartDay);
     if (prevRange) {
       previousMonth = await AnalyticsService.getMonthlyMetrics(prevRange);
       previousCategoryExpenses =
         await AnalyticsService.getCategoryExpenses(prevRange);
+      previousCategoryIncomes =
+        await AnalyticsService.getCategoryIncomes(prevRange);
     }
 
     const start = new Date(range.startDate);
@@ -119,6 +122,7 @@ export class AnalyticsManager {
       previousCalendarMonth,
       categoryExpenses,
       previousCategoryExpenses,
+      previousCategoryIncomes,
       budgets,
       spendingDays,
       expenseGrowth,

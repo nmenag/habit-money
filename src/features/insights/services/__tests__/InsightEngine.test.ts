@@ -46,6 +46,7 @@ describe('InsightEngine', () => {
     },
     categoryExpenses: [],
     previousCategoryExpenses: [],
+    previousCategoryIncomes: [],
     budgets: [],
     spendingDays: 0,
     expenseGrowth: 0,

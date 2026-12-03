@@ -11,6 +11,7 @@ export const en = {
   goals: 'Goals',
   manageGoals: 'Manage Goals',
   chartTitle: 'Expenses by Category (This Month)',
+  incomeChartTitle: 'Income by Category',
 
   totalBalance: 'Total Balance',
   viewAll: 'View All',
@@ -536,6 +537,7 @@ export const en = {
 
   growthLabelNew: 'New',
   growthLabelNoSpend: 'No spend this month',
+  growthLabelNoIncome: 'No income this period',
   growthLabelOccasional: 'Occasional spend',
 
   details: 'Calculation Details',
@@ -562,6 +564,7 @@ export const en = {
   tipAutomateSavings: '⚡ Automate savings on payday.',
   tipInitialGoalOneMonth: '🎯 Set an initial goal of 1 month and scale up.',
   categoryPieChartDescription: 'Pie chart showing category spending breakdown',
+  incomePieChartDescription: 'Pie chart showing income breakdown by category',
   monthlyBarChartDescription: 'Bar chart showing monthly expense comparisons',
   transactionSingle: 'transaction',
   transactionPlural: 'transactions',
