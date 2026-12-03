@@ -11,7 +11,7 @@ export const es = {
   goals: 'Metas',
   manageGoals: 'Gestionar Metas',
   chartTitle: 'Gastos por Categoría (Este Mes)',
-  incomeChartTitle: 'Ingresos por Categoría',
+  incomeChartTitle: 'Ingresos por Categoría (Este Mes)',
 
   totalBalance: 'Balance Total',
   viewAll: 'Ver Todo',
@@ -341,6 +341,8 @@ export const es = {
   filters: 'Filtros',
   clearFilters: 'Limpiar',
   noDataForPeriod: 'Sin datos para este periodo',
+  noExpensesForPeriod: 'Sin gastos en este período',
+  noIncomeForPeriod: 'Sin ingresos en este período',
   basedOnLastMonths: '(Basado en los últimos 2 meses completos)',
   aboutApp: 'Sobre la App',
   privacyPolicy: 'Política de Privacidad',

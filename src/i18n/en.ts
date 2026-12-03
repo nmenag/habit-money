@@ -11,7 +11,7 @@ export const en = {
   goals: 'Goals',
   manageGoals: 'Manage Goals',
   chartTitle: 'Expenses by Category (This Month)',
-  incomeChartTitle: 'Income by Category',
+  incomeChartTitle: 'Income by Category (This Month)',
 
   totalBalance: 'Total Balance',
   viewAll: 'View All',
@@ -335,6 +335,8 @@ export const en = {
   filters: 'Filters',
   clearFilters: 'Clear',
   noDataForPeriod: 'No data for this period',
+  noExpensesForPeriod: 'No expenses for this period',
+  noIncomeForPeriod: 'No income for this period',
   basedOnLastMonths: '(Based on last 2 full months)',
   aboutApp: 'About the App',
   privacyPolicy: 'Privacy Policy',

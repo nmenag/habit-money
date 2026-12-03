@@ -516,27 +516,14 @@ export const InsightsScreen = () => {
 
   const isAllTime = selectedRange.type === 'allTime';
 
-  const expenseCategoryCard = (
+  const categoryBreakdownCard = (
     <CategoryBreakdownCard
-      variant="expense"
-      title={t('chartTitle')}
-      accessibilityLabel={`${t('chartTitle')}. ${t('categoryPieChartDescription')}`}
-      items={filtered.categoryBreakdown}
-      total={filtered.totalExpenses}
-      previousItems={analyticsReport?.previousCategoryExpenses ?? []}
-      chartWidth={chartWidth}
-      isAllTime={isAllTime}
-    />
-  );
-
-  const incomeCategoryCard = (
-    <CategoryBreakdownCard
-      variant="income"
-      title={t('incomeChartTitle')}
-      accessibilityLabel={`${t('incomeChartTitle')}. ${t('incomePieChartDescription')}`}
-      items={filtered.incomeBreakdown}
-      total={filtered.totalIncome}
-      previousItems={analyticsReport?.previousCategoryIncomes ?? []}
+      expenseItems={filtered.categoryBreakdown}
+      totalExpenses={filtered.totalExpenses}
+      previousExpenseItems={analyticsReport?.previousCategoryExpenses ?? []}
+      incomeItems={filtered.incomeBreakdown}
+      totalIncome={filtered.totalIncome}
+      previousIncomeItems={analyticsReport?.previousCategoryIncomes ?? []}
       chartWidth={chartWidth}
       isAllTime={isAllTime}
     />
@@ -716,8 +703,7 @@ export const InsightsScreen = () => {
         <View style={styles.gridContainer}>
           <View style={styles.gridColumn}>
             {summarySection}
-            {expenseCategoryCard}
-            {incomeCategoryCard}
+            {categoryBreakdownCard}
           </View>
           <View style={styles.gridColumn}>
             {barChartCard}
@@ -729,8 +715,7 @@ export const InsightsScreen = () => {
     return (
       <View style={styles.singleColumn}>
         {summarySection}
-        {expenseCategoryCard}
-        {incomeCategoryCard}
+        {categoryBreakdownCard}
         {barChartCard}
         {insightsSection}
       </View>

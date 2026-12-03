@@ -1,6 +1,6 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import React, { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import React, { useMemo, useState } from 'react';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { PieChart } from 'react-native-chart-kit';
 import { Card, Text, useTheme } from 'react-native-paper';
 import { getValidCategoryIcon } from '../../../constants';
@@ -11,6 +11,7 @@ import {
   calculateCategoryGrowth,
 } from '../../../utils/categoryGrowth';
 import { addAlpha } from '../../../utils/colorUtils';
+import { fontScale } from '../../../utils/responsive';
 import { CategoryExpense } from '../services/types';
 
 export type CategoryBreakdownVariant = 'expense' | 'income';
@@ -25,12 +26,12 @@ export interface CategoryBreakdownItem {
 }
 
 interface CategoryBreakdownCardProps {
-  variant: CategoryBreakdownVariant;
-  title: string;
-  accessibilityLabel: string;
-  items: CategoryBreakdownItem[];
-  total: number;
-  previousItems: CategoryExpense[];
+  expenseItems: CategoryBreakdownItem[];
+  totalExpenses: number;
+  previousExpenseItems: CategoryExpense[];
+  incomeItems: CategoryBreakdownItem[];
+  totalIncome: number;
+  previousIncomeItems: CategoryExpense[];
   chartWidth: number;
   isAllTime: boolean;
 }
@@ -38,6 +39,11 @@ interface CategoryBreakdownCardProps {
 interface BadgeColors {
   background: string;
   text: string;
+}
+
+interface BreakdownTabBarProps {
+  activeTab: CategoryBreakdownVariant;
+  onSelect: (tab: CategoryBreakdownVariant) => void;
 }
 
 interface LegendRowProps {
@@ -80,6 +86,96 @@ const getBadgeColors = (
     background: addAlpha(theme.colors.onSurfaceVariant, 0.08, '#64748B'),
     text: theme.colors.onSurfaceVariant,
   };
+};
+
+const BreakdownTabBar = ({
+  activeTab,
+  onSelect,
+}: BreakdownTabBarProps): React.JSX.Element => {
+  const theme = useTheme<AppTheme>();
+  const styles = createStyles(theme);
+  const { t } = useTranslation();
+
+  const tabs: {
+    key: CategoryBreakdownVariant;
+    label: string;
+    icon: 'arrow-down-circle' | 'arrow-up-circle';
+    activeColor: string;
+  }[] = [
+    {
+      key: 'expense',
+      label: t('expenses'),
+      icon: 'arrow-down-circle',
+      activeColor: theme.colors.error,
+    },
+    {
+      key: 'income',
+      label: t('income'),
+      icon: 'arrow-up-circle',
+      activeColor: theme.colors.income,
+    },
+  ];
+
+  return (
+    <View
+      style={[
+        styles.menuTrack,
+        {
+          backgroundColor: theme.colors.surfaceVariant,
+          borderColor: theme.colors.outlineVariant,
+        },
+      ]}
+      accessibilityRole="tablist"
+    >
+      {tabs.map((tab) => {
+        const selected = activeTab === tab.key;
+        return (
+          <TouchableOpacity
+            key={tab.key}
+            style={[
+              styles.tabBtn,
+              selected && [
+                styles.tabBtnActive,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.outlineVariant,
+                  shadowOpacity: theme.dark ? 0.3 : 0.08,
+                },
+              ],
+            ]}
+            onPress={() => onSelect(tab.key)}
+            activeOpacity={0.75}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            accessibilityLabel={tab.label}
+          >
+            <View style={styles.tabContent}>
+              <Ionicons
+                name={tab.icon}
+                size={16}
+                color={selected ? tab.activeColor : theme.colors.outline}
+                style={styles.tabIcon}
+              />
+              <Text
+                style={[
+                  styles.tabLabel,
+                  {
+                    color: selected
+                      ? theme.colors.onSurface
+                      : theme.colors.onSurfaceVariant,
+                    fontFamily: selected ? 'Inter-SemiBold' : 'Inter-Medium',
+                    fontWeight: selected ? '600' : '500',
+                  },
+                ]}
+              >
+                {tab.label}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
 };
 
 const LegendRow = ({
@@ -156,68 +252,101 @@ const LegendRow = ({
 };
 
 const CategoryBreakdownCardComponent = ({
-  variant,
-  title,
-  accessibilityLabel,
-  items,
-  total,
-  previousItems,
+  expenseItems,
+  totalExpenses,
+  previousExpenseItems,
+  incomeItems,
+  totalIncome,
+  previousIncomeItems,
   chartWidth,
   isAllTime,
 }: CategoryBreakdownCardProps): React.JSX.Element | null => {
   const theme = useTheme<AppTheme>();
   const styles = createStyles(theme);
+  const { t } = useTranslation();
+  const [activeTab, setActiveTab] = useState<CategoryBreakdownVariant>(
+    expenseItems.length > 0 ? 'expense' : 'income',
+  );
+
+  const isIncome = activeTab === 'income';
+  const activeItems = isIncome ? incomeItems : expenseItems;
+  const activeTotal = isIncome ? totalIncome : totalExpenses;
+  const activePrevious = isIncome ? previousIncomeItems : previousExpenseItems;
 
   const pieData = useMemo(
     () =>
-      items.map((item) => ({
+      activeItems.map((item) => ({
         name: '',
         population:
-          total > 0 ? parseFloat(((item.amount / total) * 100).toFixed(1)) : 0,
+          activeTotal > 0
+            ? parseFloat(((item.amount / activeTotal) * 100).toFixed(1))
+            : 0,
         color: item.color,
         legendFontColor: theme.colors.onSurfaceVariant,
         legendFontSize: 11,
       })),
-    [items, total, theme.colors.onSurfaceVariant],
+    [activeItems, activeTotal, theme.colors.onSurfaceVariant],
   );
 
-  if (items.length === 0) return null;
+  if (expenseItems.length === 0 && incomeItems.length === 0) return null;
+
+  const title = isIncome ? t('incomeChartTitle') : t('chartTitle');
+  const chartDescription = isIncome
+    ? t('incomePieChartDescription')
+    : t('categoryPieChartDescription');
 
   return (
-    <Card
-      style={styles.card}
-      mode="contained"
-      accessible={true}
-      accessibilityLabel={accessibilityLabel}
-    >
+    <Card style={styles.card} mode="contained">
       <Card.Content>
         <Text style={styles.chartTitle}>{title}</Text>
-        <PieChart
-          data={pieData}
-          width={chartWidth}
-          height={200}
-          chartConfig={{
-            color: (opacity = 1) => `rgba(0,0,0,${opacity})`,
-          }}
-          accessor="population"
-          backgroundColor="transparent"
-          paddingLeft="50"
-          absolute
-          hasLegend={false}
-        />
-        <View style={styles.legendList}>
-          {items.map((item) => (
-            <LegendRow
-              key={item.id}
-              item={item}
-              variant={variant}
-              previousAmount={
-                previousItems.find((p) => p.categoryId === item.id)?.amount ?? 0
-              }
-              isAllTime={isAllTime}
+        <BreakdownTabBar activeTab={activeTab} onSelect={setActiveTab} />
+        {activeItems.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Ionicons
+              name="pie-chart-outline"
+              size={36}
+              color={theme.colors.outlineVariant}
             />
-          ))}
-        </View>
+            <Text style={styles.emptyText}>
+              {isIncome ? t('noIncomeForPeriod') : t('noExpensesForPeriod')}
+            </Text>
+          </View>
+        ) : (
+          <>
+            <View
+              accessible={true}
+              accessibilityLabel={`${title}. ${chartDescription}`}
+            >
+              <PieChart
+                data={pieData}
+                width={chartWidth}
+                height={200}
+                chartConfig={{
+                  color: (opacity = 1) => `rgba(0,0,0,${opacity})`,
+                }}
+                accessor="population"
+                backgroundColor="transparent"
+                paddingLeft="50"
+                absolute
+                hasLegend={false}
+              />
+            </View>
+            <View style={styles.legendList}>
+              {activeItems.map((item) => (
+                <LegendRow
+                  key={item.id}
+                  item={item}
+                  variant={activeTab}
+                  previousAmount={
+                    activePrevious.find((p) => p.categoryId === item.id)
+                      ?.amount ?? 0
+                  }
+                  isAllTime={isAllTime}
+                />
+              ))}
+            </View>
+          </>
+        )}
       </Card.Content>
     </Card>
   );
@@ -240,6 +369,55 @@ const createStyles = (theme: AppTheme) =>
       color: theme.colors.onSurface,
       fontFamily: 'Inter-SemiBold',
       fontWeight: '600',
+    },
+    menuTrack: {
+      flexDirection: 'row',
+      borderRadius: 14,
+      padding: 3,
+      borderWidth: 1,
+      gap: 4,
+      marginTop: 12,
+      marginBottom: 8,
+    },
+    tabBtn: {
+      flex: 1,
+      minHeight: 44,
+      borderRadius: 11,
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: 'transparent',
+    },
+    tabBtnActive: {
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 1.5 },
+      shadowOpacity: 0.08,
+      shadowRadius: 2.5,
+      elevation: 2,
+    },
+    tabContent: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tabIcon: {
+      marginRight: 6,
+    },
+    tabLabel: {
+      fontSize: fontScale(13),
+      letterSpacing: -0.2,
+    },
+    emptyState: {
+      alignItems: 'center',
+      paddingVertical: 28,
+      gap: 8,
+    },
+    emptyText: {
+      fontFamily: 'Inter-Medium',
+      fontWeight: '500',
+      fontSize: 13,
+      color: theme.colors.onSurfaceVariant,
+      textAlign: 'center',
     },
     legendList: {
       marginTop: 12,
