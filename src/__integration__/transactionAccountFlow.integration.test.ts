@@ -7,6 +7,7 @@ import { createSettingsSlice } from '../store/slices/settingsSlice';
 import { getDb } from '../db/schema';
 import { Account, Transaction } from '../store/types';
 import type { AppStore } from '../store/useStore';
+import { createStatefulMockDb, StatefulMockDb } from './mockSqliteDb';
 
 jest.mock('../db/schema', () => ({
   getDb: jest.fn(),
@@ -74,17 +75,13 @@ function buildFullStore() {
   }));
 }
 
-function makeMockDb(overrides: Partial<Record<string, jest.Mock>> = {}) {
-  return {
-    getAllSync: jest.fn().mockReturnValue([]),
-    getFirstSync: jest.fn().mockReturnValue(null),
-    runSync: jest.fn(),
-    execSync: jest.fn(),
-    withTransactionSync: jest.fn((cb: () => void) => cb()),
-    getAllAsync: jest.fn().mockResolvedValue([]),
-    getFirstAsync: jest.fn().mockResolvedValue(null),
-    ...overrides,
-  };
+function makeMockDb(
+  accounts: Account[] = [],
+  transactions: Transaction[] = [],
+  overrides: Partial<Record<string, jest.Mock>> = {},
+): StatefulMockDb {
+  const db = createStatefulMockDb(accounts, transactions);
+  return Object.assign(db, overrides);
 }
 
 describe('Integration: Transaction → Account balance', () => {
@@ -113,10 +110,12 @@ describe('Integration: Transaction → Account balance', () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
-    mockDb = makeMockDb();
+    mockDb = makeMockDb([checkingAccount, savingsAccount]);
     (getDb as jest.Mock).mockReturnValue(mockDb);
     store = buildFullStore();
-    store.setState({ accounts: [checkingAccount, savingsAccount] });
+    store.setState({
+      accounts: [{ ...checkingAccount }, { ...savingsAccount }],
+    });
   });
 
   afterEach(() => {
@@ -211,6 +210,7 @@ describe('Integration: Transaction → Account balance', () => {
         accountId: 'acc-checking',
         date: '2026-05-10T10:00:00.000',
       };
+      mockDb.seed([checkingAccount, savingsAccount], [expense]);
       store.setState({
         transactions: [expense],
         accounts: [
@@ -239,6 +239,7 @@ describe('Integration: Transaction → Account balance', () => {
         accountId: 'acc-savings',
         date: '2026-05-10T10:00:00.000',
       };
+      mockDb.seed([checkingAccount, savingsAccount], [income]);
       store.setState({
         transactions: [income],
         accounts: [
@@ -268,6 +269,7 @@ describe('Integration: Transaction → Account balance', () => {
         accountId: 'acc-checking',
         date: '2026-05-10T10:00:00.000',
       };
+      mockDb.seed([checkingAccount, savingsAccount], [original]);
       store.setState({
         transactions: [original],
         accounts: [
@@ -275,11 +277,6 @@ describe('Integration: Transaction → Account balance', () => {
           savingsAccount,
         ],
       });
-
-      mockDb.getAllSync
-        .mockReturnValueOnce([])
-        .mockReturnValueOnce([])
-        .mockReturnValueOnce([]);
 
       const updated: Transaction = { ...original, amount: 250 };
       store.getState().editTransaction(updated);
@@ -289,6 +286,14 @@ describe('Integration: Transaction → Account balance', () => {
         expect.stringContaining('UPDATE transactions SET'),
         expect.any(Array),
       );
+      expect(
+        store.getState().accounts.find((a) => a.id === 'acc-checking')!
+          .currentBalance,
+      ).toBe(1750);
+      expect(
+        mockDb.accountsTable.find((a) => a.id === 'acc-checking')!
+          .currentBalance,
+      ).toBe(1750);
     });
 
     it('does nothing and logs an error when the original transaction is not found', () => {
@@ -311,7 +316,6 @@ describe('Integration: Transaction → Account balance', () => {
         expect.stringContaining('Old transaction not found'),
         'does-not-exist',
       );
-      expect(mockDb.withTransactionSync).not.toHaveBeenCalled();
       errorSpy.mockRestore();
     });
   });
@@ -343,10 +347,10 @@ describe('Integration: Transfer → Dual account balance update', () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
-    mockDb = makeMockDb();
+    mockDb = makeMockDb([source, destination]);
     (getDb as jest.Mock).mockReturnValue(mockDb);
     store = buildFullStore();
-    store.setState({ accounts: [source, destination] });
+    store.setState({ accounts: [{ ...source }, { ...destination }] });
   });
 
   afterEach(() => {
@@ -404,6 +408,7 @@ describe('Integration: Transfer → Dual account balance update', () => {
       toAccountId: 'acc-dst',
       date: '2026-05-17T12:00:00.000',
     };
+    mockDb.seed([source, destination], [transfer]);
     store.setState({
       transactions: [transfer],
       accounts: [
@@ -466,10 +471,10 @@ describe('Integration: Balance adjustment via editAccount', () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
-    mockDb = makeMockDb();
+    mockDb = makeMockDb([account]);
     (getDb as jest.Mock).mockReturnValue(mockDb);
     store = buildFullStore();
-    store.setState({ accounts: [account] });
+    store.setState({ accounts: [{ ...account }] });
   });
 
   afterEach(() => {
@@ -693,23 +698,20 @@ describe('Integration: Budget and transaction cross-slice flow', () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
-    mockDb = makeMockDb({
-      getFirstSync: jest.fn().mockReturnValue(null),
-    });
+    const mainAccount: Account = {
+      id: 'acc-main',
+      name: 'Main',
+      type: 'bank',
+      initialBalance: 10000,
+      currentBalance: 10000,
+      currency: 'COP',
+      displayOrder: 1,
+    };
+    mockDb = makeMockDb([mainAccount]);
     (getDb as jest.Mock).mockReturnValue(mockDb);
     store = buildFullStore();
     store.setState({
-      accounts: [
-        {
-          id: 'acc-main',
-          name: 'Main',
-          type: 'bank',
-          initialBalance: 10000,
-          currentBalance: 10000,
-          currency: 'COP',
-          displayOrder: 1,
-        },
-      ],
+      accounts: [mainAccount],
     });
   });
 
@@ -806,7 +808,7 @@ describe('Integration: loadData populates all slices from DB', () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
-    mockDb = makeMockDb({
+    mockDb = makeMockDb([], [], {
       getAllSync: jest
         .fn()
         .mockReturnValueOnce(dbAccounts)
@@ -857,7 +859,7 @@ describe('Integration: loadData populates all slices from DB', () => {
   });
 
   it('applies language from DB settings row', () => {
-    mockDb = makeMockDb({
+    mockDb = makeMockDb([], [], {
       getAllSync: jest
         .fn()
         .mockReturnValueOnce([])
@@ -884,7 +886,7 @@ describe('Integration: resetData wipes all state', () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
-    mockDb = makeMockDb({
+    mockDb = makeMockDb([], [], {
       getAllSync: jest.fn().mockReturnValue([]),
       getFirstSync: jest.fn().mockReturnValue(null),
     });
@@ -934,5 +936,88 @@ describe('Integration: resetData wipes all state', () => {
     expect(store.getState().budgets).toHaveLength(0);
     expect(store.getState().analyticsReport).toBeNull();
     expect(store.getState().dashboardReport).toBeNull();
+  });
+});
+
+describe('Integration: Decimal precision and transfer integrity on account delete', () => {
+  let mockDb: StatefulMockDb;
+  let store: ReturnType<typeof buildFullStore>;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    const accA: Account = {
+      id: 'acc-a',
+      name: 'USD Checking',
+      type: 'bank',
+      initialBalance: 0,
+      currentBalance: 0,
+      currency: 'USD',
+      displayOrder: 1,
+    };
+    const accB: Account = {
+      id: 'acc-b',
+      name: 'USD Savings',
+      type: 'bank',
+      initialBalance: 0,
+      currentBalance: 0,
+      currency: 'USD',
+      displayOrder: 2,
+    };
+    mockDb = makeMockDb([accA, accB]);
+    (getDb as jest.Mock).mockReturnValue(mockDb);
+    store = buildFullStore();
+    store.setState({ accounts: [{ ...accA }, { ...accB }] });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.clearAllMocks();
+  });
+
+  it('maintains exact cent precision across 100 fractional decimal transactions', () => {
+    for (let i = 0; i < 50; i++) {
+      store.getState().addTransaction({
+        id: `inc-${i}`,
+        type: 'income',
+        amount: 0.1,
+        categoryId: null,
+        accountId: 'acc-a',
+        date: `2026-05-01T10:00:${String(i).padStart(2, '0')}.000`,
+      });
+      store.getState().addTransaction({
+        id: `inc2-${i}`,
+        type: 'income',
+        amount: 0.2,
+        categoryId: null,
+        accountId: 'acc-a',
+        date: `2026-05-01T11:00:${String(i).padStart(2, '0')}.000`,
+      });
+    }
+
+    const accA = store.getState().accounts.find((a) => a.id === 'acc-a')!;
+    expect(accA.currentBalance).toBe(15);
+    expect(mockDb.accountsTable[0].currentBalance).toBe(15);
+  });
+
+  it('converts transfers into adjustments on surviving accounts when an account is deleted', () => {
+    store.getState().addTransaction({
+      id: 'xfer-out',
+      type: 'transfer',
+      amount: 250,
+      categoryId: null,
+      accountId: 'acc-a',
+      toAccountId: 'acc-b',
+      date: '2026-05-10T10:00:00.000',
+    });
+
+    store.getState().deleteAccount('acc-a');
+
+    expect(store.getState().accounts).toHaveLength(1);
+    expect(store.getState().accounts[0].id).toBe('acc-b');
+    expect(store.getState().accounts[0].currentBalance).toBe(250);
+    expect(store.getState().transactions).toHaveLength(1);
+    expect(store.getState().transactions[0].type).toBe('adjustment');
+    expect(store.getState().transactions[0].accountId).toBe('acc-b');
+    expect(store.getState().transactions[0].toAccountId).toBeNull();
   });
 });

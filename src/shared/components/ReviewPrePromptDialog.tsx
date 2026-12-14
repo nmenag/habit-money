@@ -212,7 +212,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   title: {
-    fontFamily: 'Inter-Bold',
+    fontFamily: 'Inter-SemiBold',
     fontWeight: '700',
     fontSize: fontScale(18),
     textAlign: 'center',

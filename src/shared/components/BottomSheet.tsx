@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   Modal,
   ScrollView,
@@ -6,11 +6,26 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import {
+  Gesture,
+  GestureDetector,
+  GestureHandlerRootView,
+} from 'react-native-gesture-handler';
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { Text, useTheme } from 'react-native-paper';
 import { useTranslation } from '../../store/useStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { fontScale } from '../../utils/responsive';
+
+const DISMISS_THRESHOLD = 90;
 
 interface BottomSheetProps {
   visible: boolean;
@@ -30,17 +45,53 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
+  const reducedMotion = useReducedMotion();
+  const translateY = useSharedValue(0);
+
+  useEffect(() => {
+    if (visible) {
+      translateY.value = 0;
+    }
+  }, [visible, translateY]);
+
+  const panGesture = Gesture.Pan()
+    .onUpdate((event) => {
+      if (event.translationY > 0) {
+        translateY.value = event.translationY;
+      }
+    })
+    .onEnd((event) => {
+      if (event.translationY > DISMISS_THRESHOLD || event.velocityY > 600) {
+        translateY.value = withTiming(
+          300,
+          { duration: reducedMotion ? 0 : 180 },
+          (finished) => {
+            if (finished) {
+              runOnJS(onClose)();
+            }
+          },
+        );
+      } else {
+        translateY.value = reducedMotion
+          ? 0
+          : withSpring(0, { damping: 20, stiffness: 260 });
+      }
+    });
+
+  const animatedSheetStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.value }],
+  }));
 
   return (
     <Modal
       transparent
       visible={visible}
-      animationType="slide"
+      animationType={reducedMotion ? 'none' : 'slide'}
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={onClose}
     >
-      <View style={styles.modalOverlay}>
+      <GestureHandlerRootView style={styles.modalOverlay}>
         <TouchableOpacity
           style={styles.modalBackdrop}
           activeOpacity={1}
@@ -48,9 +99,10 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
           accessibilityLabel={t('close')}
           accessibilityRole="button"
         />
-        <View
+        <Animated.View
           style={[
             styles.modalContent,
+            animatedSheetStyle,
             {
               backgroundColor: theme.colors.surface,
               borderColor: theme.colors.outline,
@@ -58,42 +110,47 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
             },
           ]}
         >
-          <View style={styles.modalHandleContainer}>
-            <View
-              style={[
-                styles.modalHandle,
-                { backgroundColor: theme.colors.outlineVariant },
-              ]}
-            />
-          </View>
+          <GestureDetector gesture={panGesture}>
+            <View>
+              <View style={styles.modalHandleContainer}>
+                <View
+                  style={[
+                    styles.modalHandle,
+                    { backgroundColor: theme.colors.outlineVariant },
+                  ]}
+                />
+              </View>
 
-          <View style={styles.modalHeader}>
-            <Text
-              style={[styles.modalTitle, { color: theme.colors.onSurface }]}
-            >
-              {title}
-            </Text>
-            <TouchableOpacity
-              onPress={onClose}
-              style={[
-                styles.modalCloseBtn,
-                {
-                  backgroundColor: theme.dark
-                    ? theme.colors.elevation.level2
-                    : theme.colors.surfaceVariant,
-                  borderColor: theme.colors.outlineVariant,
-                },
-              ]}
-              accessibilityLabel={t('close')}
-              accessibilityRole="button"
-            >
-              <Ionicons
-                name="close"
-                size={18}
-                color={theme.colors.onSurfaceVariant}
-              />
-            </TouchableOpacity>
-          </View>
+              <View style={styles.modalHeader}>
+                <Text
+                  style={[styles.modalTitle, { color: theme.colors.onSurface }]}
+                >
+                  {title}
+                </Text>
+                <TouchableOpacity
+                  onPress={onClose}
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                  style={[
+                    styles.modalCloseBtn,
+                    {
+                      backgroundColor: theme.dark
+                        ? theme.colors.elevation.level2
+                        : theme.colors.surfaceVariant,
+                      borderColor: theme.colors.outlineVariant,
+                    },
+                  ]}
+                  accessibilityLabel={t('close')}
+                  accessibilityRole="button"
+                >
+                  <MaterialCommunityIcons
+                    name="close"
+                    size={18}
+                    color={theme.colors.onSurfaceVariant}
+                  />
+                </TouchableOpacity>
+              </View>
+            </View>
+          </GestureDetector>
 
           <ScrollView
             showsVerticalScrollIndicator={false}
@@ -116,8 +173,8 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
               {footer}
             </View>
           )}
-        </View>
-      </View>
+        </Animated.View>
+      </GestureHandlerRootView>
     </Modal>
   );
 };
@@ -167,9 +224,9 @@ const styles = StyleSheet.create({
     letterSpacing: -0.1,
   },
   modalCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

@@ -43,4 +43,5 @@ export interface Transaction {
   date: string;
   note?: string | null;
   toAccountId?: string | null;
+  idempotencyKey?: string | null;
 }

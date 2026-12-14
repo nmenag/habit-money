@@ -207,7 +207,18 @@ const customFonts = configureFonts({ config: fontConfig });
 declare module 'react-native-paper' {
   export interface MD3Colors {
     income: string;
+    incomeSurface: string;
     incomeContainer: string;
+    incomeBorder: string;
+    expense: string;
+    expenseSurface: string;
+    expenseContainer: string;
+    expenseBorder: string;
+    transfer: string;
+    transferSurface: string;
+    transferContainer: string;
+    transferBorder: string;
+    surfaceSubtle: string;
     warning: string;
     warningContainer: string;
   }
@@ -223,16 +234,27 @@ export const lightTheme = {
   colors: {
     ...MD3LightTheme.colors,
     primary: palette.green[500],
-    onPrimary: palette.slate[50],
+    onPrimary: palette.slate[950],
     secondary: palette.green[300],
     onSecondary: palette.green[950],
     tertiary: palette.green[200],
     surface: palette.slate[50],
+    surfaceSubtle: '#F0F4F2',
     background: '#F8FAFC',
     onSurface: palette.slate[900],
     onSurfaceVariant: palette.slate[700],
     income: palette.green[700],
+    incomeSurface: palette.green[50],
     incomeContainer: palette.green[100],
+    incomeBorder: palette.green[100],
+    expense: '#DC2626',
+    expenseSurface: '#FFF5F5',
+    expenseContainer: '#FEE2E2',
+    expenseBorder: '#FEE2E2',
+    transfer: '#3B82F6',
+    transferSurface: '#F0F9FF',
+    transferContainer: '#E0F2FE',
+    transferBorder: '#E0F2FE',
     warning: palette.amber[700],
     warningContainer: '#FEF3C7',
     elevation: {
@@ -254,15 +276,32 @@ export const darkTheme = {
     onSecondary: palette.green[950],
     tertiary: palette.green[300],
     surface: '#0A110F',
+    surfaceSubtle: '#1A2421',
     background: '#040908',
     onSurface: palette.slate[200],
     onSurfaceVariant: palette.slate[400],
     income: palette.green[400],
+    incomeSurface: '#0E1F15',
     incomeContainer: palette.emerald[900],
+    incomeBorder: '#1E462E',
+    expense: '#F87171',
+    expenseSurface: '#2A1818',
+    expenseContainer: '#3A1E1E',
+    expenseBorder: '#5E2727',
+    transfer: '#60A5FA',
+    transferSurface: '#0F1E2E',
+    transferContainer: '#1E293B',
+    transferBorder: '#1E3A5F',
     warning: palette.amber[400],
     warningContainer: '#451A03',
     elevation: {
       ...MD3DarkTheme.colors.elevation,
+      level0: 'transparent',
+      level1: '#0A110F',
+      level2: '#101A17',
+      level3: '#16221E',
+      level4: '#1A2823',
+      level5: '#1F2F2A',
     },
   },
 };

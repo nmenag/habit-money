@@ -6,6 +6,12 @@ import {
 import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+} from '@expo-google-fonts/inter';
+import { useFonts } from 'expo-font';
 import * as ExpoSplashScreen from 'expo-splash-screen';
 import { AppState, AppStateStatus, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -57,6 +63,11 @@ const CombinedDarkTheme = {
 };
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    'Inter-Regular': Inter_400Regular,
+    'Inter-Medium': Inter_500Medium,
+    'Inter-SemiBold': Inter_600SemiBold,
+  });
   const [dbInitialized, setDbInitialized] = useState(false);
   const loadData = useStore((state) => state.loadData);
   const isLoaded = useStore((state) => state.isLoaded);
@@ -98,6 +109,8 @@ export default function RootLayout() {
       });
     }
 
+    let isMounted = true;
+
     const setup = async () => {
       try {
         initDb();
@@ -107,11 +120,14 @@ export default function RootLayout() {
           AppLockService.checkHardwareSupport(),
         ]);
 
+        if (!isMounted) return;
+
         setAppLockEnabled(lockEnabled);
         setIsEnrolled(support.isEnrolled);
 
         if (lockEnabled) {
           const result = await AppLockService.authenticate();
+          if (!isMounted) return;
           setIsLocked(!result.success);
         }
 
@@ -135,6 +151,10 @@ export default function RootLayout() {
       }
     };
     setup();
+
+    return () => {
+      isMounted = false;
+    };
   }, [setAppLockEnabled]);
 
   useEffect(() => {
@@ -173,13 +193,13 @@ export default function RootLayout() {
     if (dbInitialized && !isLoaded) {
       loadData();
     }
-    if (dbInitialized && isLoaded) {
+    if (dbInitialized && isLoaded && (fontsLoaded || fontError)) {
       ExpoSplashScreen.hideAsync().catch(() => {});
       if (pathname !== '/onboarding' && pathname !== '/') {
         checkBackupReminder(t);
       }
     }
-  }, [dbInitialized, isLoaded, loadData, pathname, t]);
+  }, [dbInitialized, isLoaded, fontsLoaded, fontError, loadData, pathname, t]);
 
   const handleUnlock = useCallback(async () => {
     const result = await AppLockService.authenticate();
@@ -188,8 +208,13 @@ export default function RootLayout() {
     }
   }, []);
 
-  if (!dbInitialized || !isLoaded) {
-    return <SplashScreen />;
+  if (!dbInitialized || !isLoaded || (!fontsLoaded && !fontError)) {
+    return (
+      <PaperProvider theme={theme}>
+        <StatusBar style={isDarkTheme ? 'light' : 'dark'} />
+        <SplashScreen />
+      </PaperProvider>
+    );
   }
 
   return (

@@ -36,6 +36,7 @@ import {
 import { getLocalISOString } from '../../../utils/dateUtils';
 import { formatNumber } from '../../../utils/formatters';
 import { getValidCategoryIcon } from '../../../constants';
+import { AppTheme } from '../../../theme/theme';
 import { getMonthRange, isInRange } from '../../../utils/dateFilters';
 import {
   calculateAdjustmentDifference,
@@ -46,6 +47,8 @@ import {
   roundCurrency,
 } from '../../../utils/transactionUtils';
 import { BottomSheet } from '../../../shared/components';
+import { useSubmissionLock } from '../../../shared/hooks/useSubmissionLock';
+import { useModalRouteLock } from '../../../utils/navigationUtils';
 import { ExpenseFormFields } from '../components/ExpenseFormFields';
 import { IncomeFormFields } from '../components/IncomeFormFields';
 import { TransferFormFields } from '../components/TransferFormFields';
@@ -87,7 +90,7 @@ interface CustomSegmentedControlProps {
 const CustomSegmentedControl: React.FC<CustomSegmentedControlProps> =
   React.memo(({ type, setType, categories, setSelectedCategory }) => {
     const { width } = useWindowDimensions();
-    const theme = useTheme();
+    const theme = useTheme<AppTheme>();
     const { t } = useTranslation();
 
     const containerWidth = Math.min(width, 600);
@@ -97,22 +100,22 @@ const CustomSegmentedControl: React.FC<CustomSegmentedControlProps> =
       switch (type) {
         case 'expense':
           return {
-            bg: theme.dark ? '#3A1E1E' : '#FEE2E2',
+            bg: theme.colors.expenseContainer,
             text: theme.colors.error,
           };
         case 'income':
           return {
-            bg: theme.dark ? '#1A3324' : '#DCFCE7',
-            text: (theme.colors as any).income || '#15803D',
+            bg: theme.colors.incomeContainer,
+            text: theme.colors.income,
           };
         case 'transfer':
           return {
-            bg: theme.dark ? '#1E293B' : '#E0F2FE',
+            bg: theme.colors.transferContainer,
             text: theme.colors.primary,
           };
         default:
           return {
-            bg: theme.dark ? '#1E293B' : '#F1F5F9',
+            bg: theme.colors.surfaceSubtle,
             text: theme.colors.onSurface,
           };
       }
@@ -279,7 +282,7 @@ export const AddTransactionScreen = () => {
   const cycleStartDay = useStore((state) => state.cycleStartDay);
 
   const { t, language, translateName } = useTranslation();
-  const theme = useTheme();
+  const theme = useTheme<AppTheme>();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
 
@@ -428,6 +431,23 @@ export const AddTransactionScreen = () => {
   const [isAmountFocused, setIsAmountFocused] = useState(false);
 
   const scrollViewRef = useRef<ScrollView>(null);
+  const noteScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const draftIdRef = useRef(
+    `${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 9)}`,
+  );
+  const duplicateIdRef = useRef(
+    `${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 9)}`,
+  );
+  const { isSubmitting, runLocked } = useSubmissionLock();
+  useModalRouteLock('/add-transaction');
+
+  useEffect(() => {
+    return () => {
+      if (noteScrollTimerRef.current) {
+        clearTimeout(noteScrollTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleGoBack = useCallback(() => {
     if (router.canGoBack()) {
@@ -460,7 +480,10 @@ export const AddTransactionScreen = () => {
   }, []);
 
   const handleNoteFocus = () => {
-    setTimeout(() => {
+    if (noteScrollTimerRef.current) {
+      clearTimeout(noteScrollTimerRef.current);
+    }
+    noteScrollTimerRef.current = setTimeout(() => {
       scrollViewRef.current?.scrollToEnd({ animated: true });
     }, 150);
   };
@@ -469,43 +492,43 @@ export const AddTransactionScreen = () => {
     switch (type) {
       case 'expense':
         return {
-          bg: theme.dark ? '#2A1818' : '#FFF5F5',
-          border: theme.dark ? '#5E2727' : '#FEE2E2',
-          badgeBg: theme.dark ? '#3A1E1E' : '#FEE2E2',
+          bg: theme.colors.expenseSurface,
+          border: theme.colors.expenseBorder,
+          badgeBg: theme.colors.expenseContainer,
           text: theme.colors.error,
           badgeText: theme.colors.error,
         };
       case 'income':
         return {
-          bg: theme.dark ? '#0E1F15' : '#F0FDF4',
-          border: theme.dark ? '#1E462E' : '#DCFCE7',
-          badgeBg: theme.dark ? '#1A3324' : '#DCFCE7',
-          text: (theme.colors as any).income || '#15803D',
-          badgeText: (theme.colors as any).income || '#15803D',
+          bg: theme.colors.incomeSurface,
+          border: theme.colors.incomeBorder,
+          badgeBg: theme.colors.incomeContainer,
+          text: theme.colors.income,
+          badgeText: theme.colors.income,
         };
       case 'transfer':
         return {
-          bg: theme.dark ? '#0F1E2E' : '#F0F9FF',
-          border: theme.dark ? '#1E3A5F' : '#E0F2FE',
-          badgeBg: theme.dark ? '#1E293B' : '#E0F2FE',
+          bg: theme.colors.transferSurface,
+          border: theme.colors.transferBorder,
+          badgeBg: theme.colors.transferContainer,
           text: theme.colors.primary,
           badgeText: theme.colors.primary,
         };
       case 'adjustment':
         return adjustmentSign === 'negative'
           ? {
-              bg: theme.dark ? '#2A1818' : '#FFF5F5',
-              border: theme.dark ? '#5E2727' : '#FEE2E2',
-              badgeBg: theme.dark ? '#3A1E1E' : '#FEE2E2',
+              bg: theme.colors.expenseSurface,
+              border: theme.colors.expenseBorder,
+              badgeBg: theme.colors.expenseContainer,
               text: theme.colors.error,
               badgeText: theme.colors.error,
             }
           : {
-              bg: theme.dark ? '#0E1F15' : '#F0FDF4',
-              border: theme.dark ? '#1E462E' : '#DCFCE7',
-              badgeBg: theme.dark ? '#1A3324' : '#DCFCE7',
-              text: (theme.colors as any).income || '#15803D',
-              badgeText: (theme.colors as any).income || '#15803D',
+              bg: theme.colors.incomeSurface,
+              border: theme.colors.incomeBorder,
+              badgeBg: theme.colors.incomeContainer,
+              text: theme.colors.income,
+              badgeText: theme.colors.income,
             };
     }
   }, [type, adjustmentSign, theme]);
@@ -614,33 +637,19 @@ export const AddTransactionScreen = () => {
         return;
       }
 
-      const currentSignedAmount =
-        targetType === 'expense' ? -Math.abs(amount) : Math.abs(amount);
-      const originalSignedAmount =
-        getAdjustmentSignedAmount(editingTransaction);
-
-      if (
-        currentSignedAmount !== originalSignedAmount ||
-        selectedAccount !== editingTransaction.accountId
-      ) {
-        editTransaction({
-          ...editingTransaction,
-          type: 'adjustment',
+      void runLocked(() => {
+        convertAdjustmentTransaction({
+          id: editingTransaction.id,
+          targetType,
+          categoryId: selectedCategory,
+          budgetId: targetType === 'expense' ? selectedBudget || null : null,
+          date: getLocalISOString(selectedDate),
+          note,
+          amount: Math.abs(amount),
           accountId: selectedAccount,
-          amount: currentSignedAmount,
         });
-      }
-
-      convertAdjustmentTransaction({
-        id: editingTransaction.id,
-        targetType,
-        categoryId: selectedCategory,
-        budgetId: targetType === 'expense' ? selectedBudget || null : null,
-        date: getLocalISOString(selectedDate),
-        note,
-      });
-
-      handleGoBack();
+        handleGoBack();
+      }, true);
       return;
     }
 
@@ -654,33 +663,36 @@ export const AddTransactionScreen = () => {
     const finalNote =
       type === 'adjustment' ? note.trim() || t('balanceAdjustment') : note;
 
-    if (isEditing && editingTransaction) {
-      editTransaction({
-        id: editingTransaction.id,
-        type,
-        amount: finalAmount,
-        categoryId: isSpecialType ? null : selectedCategory || null,
-        accountId: selectedAccount,
-        budgetId: isSpecialType ? null : selectedBudget || null,
-        date: getLocalISOString(selectedDate),
-        note: finalNote,
-        toAccountId: type === 'transfer' ? selectedToAccount : null,
-      });
-    } else {
-      addTransaction({
-        id: Date.now().toString(),
-        type,
-        amount: finalAmount,
-        categoryId: isSpecialType ? null : selectedCategory || null,
-        accountId: selectedAccount,
-        budgetId: isSpecialType ? null : selectedBudget || null,
-        date: getLocalISOString(selectedDate),
-        note: finalNote,
-        toAccountId: type === 'transfer' ? selectedToAccount : null,
-      });
-    }
+    void runLocked(() => {
+      if (isEditing && editingTransaction) {
+        editTransaction({
+          id: editingTransaction.id,
+          type,
+          amount: finalAmount,
+          categoryId: isSpecialType ? null : selectedCategory || null,
+          accountId: selectedAccount,
+          budgetId: isSpecialType ? null : selectedBudget || null,
+          date: getLocalISOString(selectedDate),
+          note: finalNote,
+          toAccountId: type === 'transfer' ? selectedToAccount : null,
+        });
+      } else {
+        addTransaction({
+          id: draftIdRef.current,
+          idempotencyKey: draftIdRef.current,
+          type,
+          amount: finalAmount,
+          categoryId: isSpecialType ? null : selectedCategory || null,
+          accountId: selectedAccount,
+          budgetId: isSpecialType ? null : selectedBudget || null,
+          date: getLocalISOString(selectedDate),
+          note: finalNote,
+          toAccountId: type === 'transfer' ? selectedToAccount : null,
+        });
+      }
 
-    handleGoBack();
+      handleGoBack();
+    }, true);
   };
 
   const handleDelete = () => {
@@ -690,15 +702,17 @@ export const AddTransactionScreen = () => {
         text: t('delete'),
         style: 'destructive',
         onPress: () => {
-          if (editingTransaction) {
-            deleteTransaction(
-              editingTransaction.id,
-              editingTransaction.accountId,
-              editingTransaction.amount,
-              editingTransaction.type,
-            );
-          }
-          handleGoBack();
+          void runLocked(() => {
+            if (editingTransaction) {
+              deleteTransaction(
+                editingTransaction.id,
+                editingTransaction.accountId,
+                editingTransaction.amount,
+                editingTransaction.type,
+              );
+            }
+            handleGoBack();
+          }, true);
         },
       },
     ]);
@@ -713,6 +727,14 @@ export const AddTransactionScreen = () => {
       Alert.alert(t('error'), t('selectAccount'));
       return;
     }
+    if (type === 'transfer' && !selectedToAccount) {
+      Alert.alert(t('error'), t('selectToAccount'));
+      return;
+    }
+    if (type === 'transfer' && selectedAccount === selectedToAccount) {
+      Alert.alert(t('error'), t('selectDifferentAccountForTransfer'));
+      return;
+    }
 
     const isSpecialType = type === 'transfer' || type === 'adjustment';
     const finalAmount =
@@ -722,19 +744,22 @@ export const AddTransactionScreen = () => {
           : Math.abs(amount)
         : amount;
 
-    addTransaction({
-      id: Date.now().toString(),
-      type,
-      amount: finalAmount,
-      categoryId: isSpecialType ? null : selectedCategory || null,
-      accountId: selectedAccount,
-      budgetId: isSpecialType ? null : selectedBudget || null,
-      date: getLocalISOString(),
-      note: note ? `${note} (${t('duplicate')})` : t('duplicate'),
-      toAccountId: type === 'transfer' ? selectedToAccount : null,
-    });
+    void runLocked(() => {
+      addTransaction({
+        id: duplicateIdRef.current,
+        idempotencyKey: duplicateIdRef.current,
+        type,
+        amount: finalAmount,
+        categoryId: isSpecialType ? null : selectedCategory || null,
+        accountId: selectedAccount,
+        budgetId: isSpecialType ? null : selectedBudget || null,
+        date: getLocalISOString(),
+        note: note ? `${note} (${t('duplicate')})` : t('duplicate'),
+        toAccountId: type === 'transfer' ? selectedToAccount : null,
+      });
 
-    handleGoBack();
+      handleGoBack();
+    }, true);
   };
 
   const formatAmountInput = useCallback(
@@ -1095,9 +1120,7 @@ export const AddTransactionScreen = () => {
                         : theme.colors.outlineVariant,
                     backgroundColor:
                       type === 'adjustment'
-                        ? theme.dark
-                          ? '#1A3324'
-                          : '#DCFCE7'
+                        ? theme.colors.incomeContainer
                         : theme.colors.elevation.level1,
                   },
                 ]}
@@ -1114,7 +1137,7 @@ export const AddTransactionScreen = () => {
                     fontWeight: '600',
                     color:
                       type === 'adjustment'
-                        ? (theme.colors as any).income || theme.colors.primary
+                        ? theme.colors.income
                         : theme.colors.onSurface,
                   }}
                 >
@@ -1136,9 +1159,7 @@ export const AddTransactionScreen = () => {
                         : theme.colors.outlineVariant,
                     backgroundColor:
                       type === 'expense'
-                        ? theme.dark
-                          ? '#3A1E1E'
-                          : '#FEE2E2'
+                        ? theme.colors.expenseContainer
                         : theme.colors.elevation.level1,
                   },
                 ]}
@@ -1177,13 +1198,11 @@ export const AddTransactionScreen = () => {
                     opacity: canConvertToIncome ? 1 : 0.4,
                     borderColor:
                       type === 'income'
-                        ? (theme.colors as any).income || '#16A34A'
+                        ? theme.colors.income
                         : theme.colors.outlineVariant,
                     backgroundColor:
                       type === 'income'
-                        ? theme.dark
-                          ? '#1A3324'
-                          : '#DCFCE7'
+                        ? theme.colors.incomeContainer
                         : theme.colors.elevation.level1,
                   },
                 ]}
@@ -1204,7 +1223,7 @@ export const AddTransactionScreen = () => {
                     fontWeight: '600',
                     color:
                       type === 'income'
-                        ? (theme.colors as any).income || '#16A34A'
+                        ? theme.colors.income
                         : theme.colors.onSurface,
                   }}
                 >
@@ -2215,9 +2234,13 @@ export const AddTransactionScreen = () => {
           <TouchableOpacity
             style={[
               styles.primaryActionBtn,
-              { backgroundColor: theme.colors.primary },
+              {
+                backgroundColor: theme.colors.primary,
+                opacity: isSubmitting ? 0.6 : 1,
+              },
             ]}
             onPress={handleSave}
+            disabled={isSubmitting}
             activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel={

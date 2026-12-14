@@ -1,20 +1,32 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { useTheme } from 'react-native-paper';
+import { useReducedMotion } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import * as ExpoSplashScreen from 'expo-splash-screen';
 
 export const SplashScreen = () => {
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
 
-  const logoOpacity = useRef(new Animated.Value(0.85)).current;
-  const progressTranslation = useRef(new Animated.Value(-40)).current;
+  const logoOpacity = useRef(
+    new Animated.Value(reducedMotion ? 1 : 0.85),
+  ).current;
+  const progressTranslation = useRef(
+    new Animated.Value(reducedMotion ? 40 : -40),
+  ).current;
 
   useEffect(() => {
     ExpoSplashScreen.hideAsync().catch(() => {});
   }, []);
 
   useEffect(() => {
+    if (reducedMotion) {
+      logoOpacity.setValue(1);
+      progressTranslation.setValue(40);
+      return;
+    }
+
     const logoBreathing = Animated.loop(
       Animated.sequence([
         Animated.timing(logoOpacity, {
@@ -44,7 +56,7 @@ export const SplashScreen = () => {
       logoBreathing.stop();
       progressSliding.stop();
     };
-  }, [logoOpacity, progressTranslation]);
+  }, [logoOpacity, progressTranslation, reducedMotion]);
 
   const isDark = theme.dark;
   const trackBgColor = isDark

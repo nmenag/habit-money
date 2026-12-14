@@ -1,8 +1,10 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useHeaderHeight } from '@react-navigation/elements';
 import { router, useLocalSearchParams, Stack } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -29,6 +31,8 @@ import {
 } from '../../../constants';
 import { BannerAdComponent } from '../../../shared/components/BannerAdComponent';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
+import { useSubmissionLock } from '../../../shared/hooks/useSubmissionLock';
+import { useModalRouteLock } from '../../../utils/navigationUtils';
 import { AppTheme } from '../../../theme/theme';
 
 export const AddCategoryScreen = () => {
@@ -55,6 +59,12 @@ export const AddCategoryScreen = () => {
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
+  const { isSubmitting, runLocked } = useSubmissionLock();
+  useModalRouteLock('/add-category');
+  const draftIdRef = useRef(
+    `${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 9)}`,
+  );
 
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -75,26 +85,28 @@ export const AddCategoryScreen = () => {
       return;
     }
 
-    if (isEditing && editingCategory) {
-      editCategory({
-        ...editingCategory,
-        name: name.trim(),
-        type: type,
-        color: color,
-        icon: icon,
-      });
-    } else {
-      addCategory({
-        id: Date.now().toString(),
-        name: name.trim(),
-        type: type,
-        color: color,
-        icon: icon,
-        displayOrder: 0,
-      });
-    }
+    void runLocked(() => {
+      if (isEditing && editingCategory) {
+        editCategory({
+          ...editingCategory,
+          name: name.trim(),
+          type: type,
+          color: color,
+          icon: icon,
+        });
+      } else {
+        addCategory({
+          id: draftIdRef.current,
+          name: name.trim(),
+          type: type,
+          color: color,
+          icon: icon,
+          displayOrder: 0,
+        });
+      }
 
-    router.back();
+      router.back();
+    }, true);
   };
 
   const handleDelete = () => {
@@ -116,8 +128,10 @@ export const AddCategoryScreen = () => {
           text: t('delete'),
           style: 'destructive',
           onPress: () => {
-            deleteCategory(editingCategory.id);
-            router.back();
+            void runLocked(() => {
+              deleteCategory(editingCategory.id);
+              router.back();
+            }, true);
           },
         },
       ],
@@ -125,8 +139,10 @@ export const AddCategoryScreen = () => {
   };
 
   return (
-    <View
+    <KeyboardAvoidingView
+      behavior="padding"
       style={[styles.container, { backgroundColor: theme.colors.background }]}
+      keyboardVerticalOffset={headerHeight}
     >
       <Stack.Screen
         options={{
@@ -138,6 +154,8 @@ export const AddCategoryScreen = () => {
                 style={{ padding: 8, marginRight: -8 }}
                 activeOpacity={0.7}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel={t('categoryOptions')}
               >
                 <Ionicons
                   name="ellipsis-horizontal"
@@ -292,7 +310,8 @@ export const AddCategoryScreen = () => {
         <Button
           mode="contained"
           onPress={handleSave}
-          disabled={!isNameValid}
+          disabled={!isNameValid || isSubmitting}
+          loading={isSubmitting}
           style={[
             styles.saveBtn,
             {
@@ -337,7 +356,7 @@ export const AddCategoryScreen = () => {
           </TouchableOpacity>
         </View>
       </BottomSheet>
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 

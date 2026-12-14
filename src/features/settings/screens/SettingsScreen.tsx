@@ -1,5 +1,5 @@
 import * as Localization from 'expo-localization';
-import { router } from 'expo-router';
+import { safePush } from '../../../utils/navigationUtils';
 import React from 'react';
 import {
   Alert,
@@ -20,6 +20,7 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
   Easing,
+  useReducedMotion,
 } from 'react-native-reanimated';
 
 import { BannerAdComponent } from '../../../shared/components/BannerAdComponent';
@@ -65,20 +66,26 @@ export const SettingsScreen = () => {
   const { t, language } = useTranslation();
   const theme = useTheme<AppTheme>();
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
 
   const notificationHeight = useSharedValue(notificationsEnabled ? 80 : 0);
   const notificationOpacity = useSharedValue(notificationsEnabled ? 1 : 0);
 
   React.useEffect(() => {
     notificationHeight.value = withTiming(notificationsEnabled ? 80 : 0, {
-      duration: 300,
+      duration: reducedMotion ? 0 : 300,
       easing: Easing.bezier(0.25, 0.1, 0.25, 1),
     });
     notificationOpacity.value = withTiming(notificationsEnabled ? 1 : 0, {
-      duration: 250,
+      duration: reducedMotion ? 0 : 250,
       easing: Easing.bezier(0.25, 0.1, 0.25, 1),
     });
-  }, [notificationsEnabled, notificationHeight, notificationOpacity]);
+  }, [
+    notificationsEnabled,
+    notificationHeight,
+    notificationOpacity,
+    reducedMotion,
+  ]);
 
   const animatedReminderStyle = useAnimatedStyle(() => {
     return {
@@ -318,7 +325,7 @@ export const SettingsScreen = () => {
                     activeOpacity={0.7}
                     style={styles.rowItem}
                     onPress={() => {
-                      router.push(item.screen as any);
+                      safePush(item.screen as any);
                     }}
                   >
                     <View
@@ -746,7 +753,7 @@ export const SettingsScreen = () => {
               activeOpacity={0.7}
               style={styles.rowItem}
               onPress={() => {
-                router.push('/export-data' as any);
+                safePush('/export-data' as any);
               }}
             >
               <View
@@ -1112,7 +1119,7 @@ export const SettingsScreen = () => {
               activeOpacity={0.7}
               style={styles.rowItem}
               onPress={() => {
-                router.push('/about');
+                safePush('/about');
               }}
             >
               <View
@@ -1150,7 +1157,7 @@ export const SettingsScreen = () => {
               activeOpacity={0.7}
               style={styles.rowItem}
               onPress={() => {
-                router.push('/privacy-policy');
+                safePush('/privacy-policy');
               }}
             >
               <View

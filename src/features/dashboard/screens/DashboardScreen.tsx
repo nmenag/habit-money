@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { format, parseISO } from 'date-fns';
 import { enUS, es as esLocale } from 'date-fns/locale';
-import { router } from 'expo-router';
+import { safeNavigate, safePush } from '../../../utils/navigationUtils';
 import {
   getLast30DaysRange,
   getRangeForType,
@@ -25,7 +25,7 @@ import {
   Text,
   useTheme,
 } from 'react-native-paper';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getValidCategoryIcon } from '../../../constants';
 import { useStore, useTranslation } from '../../../store/useStore';
@@ -83,6 +83,7 @@ export const DashboardScreen = React.memo(() => {
 
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const reducedMotion = useReducedMotion();
 
   React.useEffect(() => {
     if (!dashboardReport) {
@@ -236,7 +237,7 @@ export const DashboardScreen = React.memo(() => {
 
   // Unified Financial Health Hero (Layout & Visual Anchor)
   const heroSection = (
-    <Animated.View entering={FadeIn.duration(180)}>
+    <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(180)}>
       <Card
         style={[
           styles.heroCard,
@@ -453,7 +454,7 @@ export const DashboardScreen = React.memo(() => {
 
   // Accounts Section with Modern Typographic Density
   const accountsSection = (
-    <Animated.View entering={FadeIn.duration(180)}>
+    <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(180)}>
       <Card style={styles.sectionCard} mode="contained">
         <Card.Content>
           <View style={styles.sectionHeader}>
@@ -478,7 +479,7 @@ export const DashboardScreen = React.memo(() => {
               </Text>
             </View>
             <TouchableOpacity
-              onPress={() => router.push('/accounts')}
+              onPress={() => safePush('/accounts')}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               activeOpacity={0.7}
               accessibilityLabel={t('viewAll')}
@@ -498,7 +499,7 @@ export const DashboardScreen = React.memo(() => {
             <View key={acc.id}>
               <TouchableOpacity
                 onPress={() =>
-                  router.push({
+                  safePush({
                     pathname: '/account-detail',
                     params: { accountId: acc.id },
                   })
@@ -564,7 +565,7 @@ export const DashboardScreen = React.memo(() => {
 
   // Budget & Spending Health Section
   const spendingHealthSection = (
-    <Animated.View entering={FadeIn.duration(180)}>
+    <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(180)}>
       <Card style={styles.sectionCard} mode="contained">
         <Card.Content>
           <View style={styles.sectionHeader}>
@@ -667,7 +668,7 @@ export const DashboardScreen = React.memo(() => {
                 {t('noBudgets')}
               </Text>
               <TouchableOpacity
-                onPress={() => router.push('/budgets')}
+                onPress={() => safePush('/budgets')}
                 activeOpacity={0.7}
                 style={[
                   styles.manageBudgetsButton,
@@ -764,7 +765,7 @@ export const DashboardScreen = React.memo(() => {
 
   // Financial Insight Section
   const insightSection = (
-    <Animated.View entering={FadeIn.duration(180)}>
+    <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(180)}>
       <Card
         style={[
           styles.sectionCard,
@@ -811,13 +812,13 @@ export const DashboardScreen = React.memo(() => {
 
   // Recent Transactions Section
   const recentTransactionsSection = (
-    <Animated.View entering={FadeIn.duration(180)}>
+    <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(180)}>
       <Card style={styles.sectionCard} mode="contained">
         <Card.Content>
           <View style={[styles.sectionHeader, { marginBottom: 8 }]}>
             <Text style={styles.sectionTitle}>{t('recentTransactions')}</Text>
             <TouchableOpacity
-              onPress={() => router.push('/transactions')}
+              onPress={() => safeNavigate('/(tabs)/transactions')}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               activeOpacity={0.7}
               accessibilityLabel={t('seeAll')}
@@ -844,9 +845,7 @@ export const DashboardScreen = React.memo(() => {
               const displayAmount = Math.abs(tr.amount);
               const accentColor =
                 tr.type === 'transfer'
-                  ? theme.dark
-                    ? '#60A5FA'
-                    : '#3B82F6'
+                  ? theme.colors.transfer
                   : isAdjustment
                     ? theme.colors.onSurfaceVariant
                     : cat?.color ||
@@ -856,7 +855,7 @@ export const DashboardScreen = React.memo(() => {
               return (
                 <View key={tr.id}>
                   <TouchableOpacity
-                    onPress={() => router.push('/transactions')}
+                    onPress={() => safeNavigate('/(tabs)/transactions')}
                     activeOpacity={0.7}
                     style={[styles.transactionRow, { paddingVertical: 12 }]}
                     accessibilityLabel={`${isAdjustment ? t('balanceAdjustment') : tr.note || translateName(cat?.name || 'Other')}, ${tr.type === 'transfer' ? '' : isPositiveTx ? '+' : '-'}${formatCurrency(displayAmount)}, ${format(parseISO(tr.date), 'MMM dd', { locale: language === 'es' ? esLocale : enUS })}`}
@@ -877,19 +876,19 @@ export const DashboardScreen = React.memo(() => {
                           accentColor,
                           0.09,
                           tr.type === 'transfer'
-                            ? '#3B82F6'
+                            ? theme.colors.transfer
                             : isAdjustment
-                              ? '#64748B'
-                              : '#22C55E',
+                              ? theme.colors.onSurfaceVariant
+                              : theme.colors.primary,
                         ),
                         borderColor: addAlpha(
                           accentColor,
                           0.18,
                           tr.type === 'transfer'
-                            ? '#3B82F6'
+                            ? theme.colors.transfer
                             : isAdjustment
-                              ? '#64748B'
-                              : '#22C55E',
+                              ? theme.colors.onSurfaceVariant
+                              : theme.colors.primary,
                         ),
                         borderWidth: 1,
                       }}
@@ -1023,7 +1022,7 @@ export const DashboardScreen = React.memo(() => {
           },
         ]}
         color={theme.colors.onPrimary}
-        onPress={() => router.push('/add-transaction')}
+        onPress={() => safePush('/add-transaction')}
         accessibilityLabel={t('addTransaction')}
         accessibilityRole="button"
       />

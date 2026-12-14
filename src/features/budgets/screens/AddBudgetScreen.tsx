@@ -1,8 +1,10 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useHeaderHeight } from '@react-navigation/elements';
 import { router, useLocalSearchParams, Stack } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -14,6 +16,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Budget, useStore, useTranslation } from '../../../store/useStore';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
+import { useSubmissionLock } from '../../../shared/hooks/useSubmissionLock';
+import { useModalRouteLock } from '../../../utils/navigationUtils';
 import { COLORS, getValidCategoryIcon } from '../../../constants';
 import { formatNumber } from '../../../utils/formatters';
 import { BannerAdComponent } from '../../../shared/components/BannerAdComponent';
@@ -55,6 +59,12 @@ export const AddBudgetScreen = () => {
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
+  const { isSubmitting, runLocked } = useSubmissionLock();
+  useModalRouteLock('/add-budget');
+  const draftIdRef = useRef(
+    `${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 9)}`,
+  );
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [displayAmount, setDisplayAmount] = useState(
@@ -92,24 +102,26 @@ export const AddBudgetScreen = () => {
       return;
     }
 
-    if (isEditing && editingBudget) {
-      editBudget({
-        ...editingBudget,
-        amount: amountNum,
-        color: color,
-        categoryId: selectedCategoryId,
-      });
-    } else {
-      addBudget({
-        id: Date.now().toString(),
-        amount: amountNum,
-        color: color,
-        categoryId: selectedCategoryId,
-        displayOrder: 0,
-      });
-    }
+    void runLocked(() => {
+      if (isEditing && editingBudget) {
+        editBudget({
+          ...editingBudget,
+          amount: amountNum,
+          color: color,
+          categoryId: selectedCategoryId,
+        });
+      } else {
+        addBudget({
+          id: draftIdRef.current,
+          amount: amountNum,
+          color: color,
+          categoryId: selectedCategoryId,
+          displayOrder: 0,
+        });
+      }
 
-    router.back();
+      router.back();
+    }, true);
   };
 
   const handleDelete = () => {
@@ -134,9 +146,11 @@ export const AddBudgetScreen = () => {
           text: t('delete'),
           style: 'destructive',
           onPress: () => {
-            deleteBudget(editingBudget.id);
-            setMenuOpen(false);
-            router.replace('/budgets');
+            void runLocked(() => {
+              deleteBudget(editingBudget.id);
+              setMenuOpen(false);
+              router.replace('/budgets');
+            }, true);
           },
         },
       ],
@@ -157,8 +171,10 @@ export const AddBudgetScreen = () => {
   };
 
   return (
-    <View
+    <KeyboardAvoidingView
+      behavior="padding"
       style={[styles.container, { backgroundColor: theme.colors.background }]}
+      keyboardVerticalOffset={headerHeight}
     >
       <Stack.Screen
         options={{
@@ -170,6 +186,8 @@ export const AddBudgetScreen = () => {
                 style={{ padding: 8, marginRight: -8 }}
                 activeOpacity={0.7}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel={t('budgetOptions')}
               >
                 <Ionicons
                   name="ellipsis-horizontal"
@@ -415,7 +433,8 @@ export const AddBudgetScreen = () => {
         <Button
           mode="contained"
           onPress={handleSave}
-          disabled={!isAmountValid}
+          disabled={!isAmountValid || isSubmitting}
+          loading={isSubmitting}
           style={[
             styles.saveBtn,
             {
@@ -557,7 +576,7 @@ export const AddBudgetScreen = () => {
           </TouchableOpacity>
         </View>
       </BottomSheet>
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 

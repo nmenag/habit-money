@@ -15,7 +15,8 @@ import { triggerWidgetUpdate } from '../../utils/widgetUpdater';
 import { AppLockService } from '../../services/AppLockService';
 import { isAdjustmentTransaction } from '../../utils/transactionUtils';
 
-let analyticsDebounceTimer: any = null;
+let analyticsDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+let analyticsRequestSeq = 0;
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
   USD: '$',
@@ -225,18 +226,16 @@ export const createSettingsSlice: StateCreator<
 
   setLanguage: (lang) => {
     set({ language: lang });
-    setTimeout(() => {
-      try {
-        const db = getDb();
-        db.runSync('INSERT OR REPLACE INTO settings (id, val) VALUES (?, ?)', [
-          'language',
-          lang,
-        ]);
-        get().refreshAnalytics();
-      } catch (error) {
-        console.error('setLanguage DB Error:', error);
-      }
-    }, 0);
+    try {
+      const db = getDb();
+      db.runSync('INSERT OR REPLACE INTO settings (id, val) VALUES (?, ?)', [
+        'language',
+        lang,
+      ]);
+      get().refreshAnalytics();
+    } catch (error) {
+      console.error('setLanguage DB Error:', error);
+    }
   },
 
   setThemePreference: (theme) => {
@@ -255,19 +254,17 @@ export const createSettingsSlice: StateCreator<
   setCycleStartDay: (day) => {
     const clampedDay = Math.max(1, Math.min(31, day));
     set({ cycleStartDay: clampedDay });
-    setTimeout(() => {
-      try {
-        const db = getDb();
-        db.runSync('INSERT OR REPLACE INTO settings (id, val) VALUES (?, ?)', [
-          'cycleStartDay',
-          String(clampedDay),
-        ]);
-        useFilterStore.getState().updateCycleStartDay(clampedDay);
-        get().refreshAnalytics();
-      } catch (error) {
-        console.error('setCycleStartDay DB Error:', error);
-      }
-    }, 0);
+    try {
+      const db = getDb();
+      db.runSync('INSERT OR REPLACE INTO settings (id, val) VALUES (?, ?)', [
+        'cycleStartDay',
+        String(clampedDay),
+      ]);
+      useFilterStore.getState().updateCycleStartDay(clampedDay);
+      get().refreshAnalytics();
+    } catch (error) {
+      console.error('setCycleStartDay DB Error:', error);
+    }
   },
 
   setNotificationsEnabled: (enabled) => {
@@ -300,19 +297,19 @@ export const createSettingsSlice: StateCreator<
     const currencySymbol = CURRENCY_SYMBOLS[currency] || '$';
     set({ currency, currencySymbol });
 
-    setTimeout(() => {
-      try {
-        const db = getDb();
+    try {
+      const db = getDb();
+      db.withTransactionSync(() => {
         db.runSync('INSERT OR REPLACE INTO settings (id, val) VALUES (?, ?)', [
           'currency',
           currency,
         ]);
         db.runSync('UPDATE accounts SET currency = ?', [currency]);
-        get().loadData();
-      } catch (error) {
-        console.error('setCurrency DB Error:', error);
-      }
-    }, 0);
+      });
+      get().loadData();
+    } catch (error) {
+      console.error('setCurrency DB Error:', error);
+    }
   },
 
   setPremium: (isPremium) => {
@@ -372,10 +369,15 @@ export const createSettingsSlice: StateCreator<
   resetData: () => {
     try {
       const db = getDb();
-      db.execSync('DELETE FROM transactions;');
-      db.execSync('DELETE FROM budgets;');
-      db.execSync('DELETE FROM accounts;');
-      db.execSync('DELETE FROM categories;');
+      db.withTransactionSync(() => {
+        db.execSync('DELETE FROM transactions;');
+        db.execSync('DELETE FROM budgets;');
+        db.execSync('DELETE FROM accounts;');
+        db.execSync('DELETE FROM categories;');
+        try {
+          db.execSync('DELETE FROM goals;');
+        } catch {}
+      });
       initDb();
       set({
         transactions: [],
@@ -385,9 +387,7 @@ export const createSettingsSlice: StateCreator<
         analyticsReport: null,
         dashboardReport: null,
       });
-      setTimeout(() => {
-        get().loadData();
-      }, 0);
+      get().loadData();
     } catch (error) {
       console.error('resetData DB Error:', error);
       throw error;
@@ -404,6 +404,8 @@ export const createSettingsSlice: StateCreator<
     if (analyticsDebounceTimer) {
       clearTimeout(analyticsDebounceTimer);
     }
+
+    const requestId = ++analyticsRequestSeq;
 
     analyticsDebounceTimer = setTimeout(async () => {
       try {
@@ -463,6 +465,11 @@ export const createSettingsSlice: StateCreator<
             ),
           ]);
         }
+
+        if (requestId !== analyticsRequestSeq) {
+          return;
+        }
+
         set({ analyticsReport: report, dashboardReport: dReport });
         analyticsDebounceTimer = null;
         triggerWidgetUpdate();

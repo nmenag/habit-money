@@ -167,7 +167,7 @@ export const FilterBar: React.FC = React.memo(() => {
                     color: isActive
                       ? theme.colors.onPrimary
                       : theme.colors.onSurfaceVariant,
-                    fontFamily: isActive ? 'Inter-Bold' : 'Inter-Medium',
+                    fontFamily: isActive ? 'Inter-SemiBold' : 'Inter-Medium',
                     fontWeight: isActive ? '700' : '500',
                   },
                 ]}

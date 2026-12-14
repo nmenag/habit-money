@@ -104,6 +104,17 @@ export const initDb = () => {
       CREATE INDEX IF NOT EXISTS idx_transactions_categoryId ON transactions(categoryId);
     `);
     try {
+      db.execSync('ALTER TABLE transactions ADD COLUMN idempotencyKey TEXT;');
+    } catch {}
+    try {
+      db.execSync(
+        'CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_idempotencyKey ON transactions(idempotencyKey) WHERE idempotencyKey IS NOT NULL;',
+      );
+      db.execSync(
+        'CREATE INDEX IF NOT EXISTS idx_transactions_toAccountId ON transactions(toAccountId);',
+      );
+    } catch {}
+    try {
       db.execSync(`
         UPDATE transactions
         SET amount = CASE WHEN type = 'expense' THEN -ABS(amount) ELSE ABS(amount) END,

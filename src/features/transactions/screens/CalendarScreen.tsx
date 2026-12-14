@@ -1,6 +1,6 @@
 import { format, isSameDay } from 'date-fns';
 import { enUS, es as esLocale } from 'date-fns/locale';
-import { router } from 'expo-router';
+import { safePush } from '../../../utils/navigationUtils';
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { FAB, Text, useTheme } from 'react-native-paper';
@@ -55,7 +55,7 @@ export const CalendarScreen = () => {
   const dailyNet = dayTotals.income - dayTotals.expense;
 
   const handleTransactionPress = (transaction: Transaction) => {
-    router.push({
+    safePush({
       pathname: '/add-transaction',
       params: {
         transaction: JSON.stringify(transaction),
@@ -148,7 +148,7 @@ export const CalendarScreen = () => {
         ]}
         color="#fff"
         onPress={() =>
-          router.push({
+          safePush({
             pathname: '/add-transaction',
             params: { date: getLocalISOString(selectedDate) },
           })
