@@ -5,7 +5,11 @@ import {
 } from '../transactionsSlice';
 import { getDb } from '../../../db/schema';
 import { ProductAnalyticsService } from '../../../services/ProductAnalyticsService';
-import { Transaction } from '../../types';
+import { Account, Transaction } from '../../types';
+import {
+  createStatefulMockDb,
+  StatefulMockDb,
+} from '../../../__integration__/mockSqliteDb';
 
 jest.mock('../../../db/schema', () => ({
   getDb: jest.fn(),
@@ -21,27 +25,40 @@ jest.mock('../../../services/ProductAnalyticsService', () => ({
 }));
 
 describe('transactionsSlice', () => {
-  let mockDb: any;
+  let mockDb: StatefulMockDb;
   let store: any;
   let mockRefreshAnalytics: jest.Mock;
   let mockLoadData: jest.Mock;
+
+  const baseAcc1: Account = {
+    id: 'acc1',
+    name: 'Checking',
+    type: 'bank',
+    initialBalance: 1000,
+    currentBalance: 1000,
+    currency: 'COP',
+    displayOrder: 1,
+  };
+
+  const baseAcc2: Account = {
+    id: 'acc2',
+    name: 'Savings',
+    type: 'bank',
+    initialBalance: 500,
+    currentBalance: 500,
+    currency: 'COP',
+    displayOrder: 2,
+  };
 
   beforeEach(() => {
     mockRefreshAnalytics = jest.fn();
     mockLoadData = jest.fn();
 
-    mockDb = {
-      getAllSync: jest.fn(),
-      runSync: jest.fn(),
-      withTransactionSync: jest.fn((cb) => cb()),
-    };
+    mockDb = createStatefulMockDb([baseAcc1, baseAcc2]);
     (getDb as jest.Mock).mockReturnValue(mockDb);
 
     store = createStore<TransactionsSlice>()((set, get, api) => ({
-      accounts: [
-        { id: 'acc1', name: 'Checking', currentBalance: 1000 } as any,
-        { id: 'acc2', name: 'Savings', currentBalance: 500 } as any,
-      ],
+      accounts: [{ ...baseAcc1 }, { ...baseAcc2 }],
       budgets: [] as any[],
       refreshAnalytics: mockRefreshAnalytics,
       loadData: mockLoadData,
@@ -58,6 +75,7 @@ describe('transactionsSlice', () => {
     );
     expect(store.getState().transactions).toHaveLength(1);
 
+    mockDb.getAllSync.mockReturnValueOnce([{ id: 't1' }]);
     store.getState().loadTransactions(50);
     expect(mockDb.getAllSync).toHaveBeenCalledWith(
       expect.stringContaining('LIMIT 50'),
@@ -78,10 +96,11 @@ describe('transactionsSlice', () => {
 
   describe('addTransaction', () => {
     it('adds expense transaction, reduces account balance, and updates state', () => {
-      const newTx: any = {
+      const newTx: Transaction = {
         id: 'tx1',
         type: 'expense',
         amount: 200,
+        categoryId: null,
         accountId: 'acc1',
         date: '2026-05-15T12:00:00.000',
       };
@@ -93,18 +112,15 @@ describe('transactionsSlice', () => {
       ).toHaveBeenCalledWith('expense');
       expect(mockDb.withTransactionSync).toHaveBeenCalled();
       expect(mockDb.runSync).toHaveBeenCalledWith(
-        expect.stringContaining('INSERT INTO transactions'),
+        expect.stringContaining('INSERT OR IGNORE INTO transactions'),
         expect.any(Array),
       );
-      // Balance decreased by 200: 1000 - 200 = 800
       expect(store.getState().accounts[0].currentBalance).toBe(800);
       expect(store.getState().transactions).toHaveLength(1);
       expect(mockRefreshAnalytics).toHaveBeenCalled();
     });
 
     it('adds income transaction and increases account balance', () => {
-      store.setState({ transactions: [{ id: 'existing' } as any] });
-
       const tx: Transaction = {
         id: 'tx_inc',
         type: 'income',
@@ -116,7 +132,6 @@ describe('transactionsSlice', () => {
 
       store.getState().addTransaction(tx);
 
-      // Balance increased by 300: 1000 + 300 = 1300
       expect(store.getState().accounts[0].currentBalance).toBe(1300);
     });
 
@@ -133,7 +148,6 @@ describe('transactionsSlice', () => {
 
       store.getState().addTransaction(tx);
 
-      // acc1: 1000 - 150 = 850, acc2: 500 + 150 = 650
       expect(store.getState().accounts[0].currentBalance).toBe(850);
       expect(store.getState().accounts[1].currentBalance).toBe(650);
     });
@@ -171,6 +185,53 @@ describe('transactionsSlice', () => {
       expect(store.getState().accounts[0].currentBalance).toBe(650);
       expect(store.getState().transactions[0].amount).toBe(-350);
     });
+
+    it('ignores duplicate transaction submissions sharing the same id or idempotencyKey', () => {
+      const tx: Transaction = {
+        id: 'tx_dup_1',
+        idempotencyKey: 'op-123',
+        type: 'expense',
+        amount: 200,
+        categoryId: null,
+        accountId: 'acc1',
+        date: '2026-05-18T12:00:00.000',
+      };
+
+      store.getState().addTransaction(tx);
+      store.getState().addTransaction({ ...tx, id: 'tx_dup_2' });
+
+      expect(store.getState().transactions).toHaveLength(1);
+      expect(store.getState().accounts[0].currentBalance).toBe(800);
+    });
+
+    it('rejects non-positive amounts for standard transactions and self-transfers', () => {
+      const errorSpy = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+
+      store.getState().addTransaction({
+        id: 'tx_zero',
+        type: 'expense',
+        amount: 0,
+        categoryId: null,
+        accountId: 'acc1',
+        date: '2026-05-18T12:00:00.000',
+      });
+
+      store.getState().addTransaction({
+        id: 'tx_self_xfer',
+        type: 'transfer',
+        amount: 100,
+        categoryId: null,
+        accountId: 'acc1',
+        toAccountId: 'acc1',
+        date: '2026-05-18T12:00:00.000',
+      });
+
+      expect(store.getState().transactions).toHaveLength(0);
+      expect(store.getState().accounts[0].currentBalance).toBe(1000);
+      errorSpy.mockRestore();
+    });
   });
 
   describe('editTransaction', () => {
@@ -178,7 +239,14 @@ describe('transactionsSlice', () => {
       const errorSpy = jest
         .spyOn(console, 'error')
         .mockImplementation(() => {});
-      store.getState().editTransaction({ id: 'missing' } as any);
+      store.getState().editTransaction({
+        id: 'missing',
+        type: 'expense',
+        amount: 50,
+        categoryId: null,
+        accountId: 'acc1',
+        date: '2026-05-10T00:00:00.000',
+      });
       expect(errorSpy).toHaveBeenCalledWith(
         expect.stringContaining('Old transaction not found'),
         'missing',
@@ -186,7 +254,7 @@ describe('transactionsSlice', () => {
       errorSpy.mockRestore();
     });
 
-    it('edits standard expense transaction and updates balances', () => {
+    it('edits standard expense transaction and applies delta exactly once', () => {
       const oldTx: Transaction = {
         id: 'tx1',
         type: 'expense',
@@ -195,11 +263,12 @@ describe('transactionsSlice', () => {
         accountId: 'acc1',
         date: '2026-05-10T00:00:00.000',
       };
-      store.setState({ transactions: [oldTx] });
+      store.getState().addTransaction(oldTx);
+      expect(store.getState().accounts[0].currentBalance).toBe(900);
 
       const updatedTx: Transaction = {
         ...oldTx,
-        amount: 150, // increased expense by 50
+        amount: 150,
       };
 
       store.getState().editTransaction(updatedTx);
@@ -207,8 +276,9 @@ describe('transactionsSlice', () => {
       expect(
         ProductAnalyticsService.logTransactionUpdated,
       ).toHaveBeenCalledWith('expense');
-      expect(mockDb.withTransactionSync).toHaveBeenCalled();
-      expect(mockLoadData).toHaveBeenCalled();
+      expect(store.getState().accounts[0].currentBalance).toBe(850);
+      expect(mockDb.accountsTable[0].currentBalance).toBe(850);
+      expect(mockLoadData).not.toHaveBeenCalled();
       expect(mockRefreshAnalytics).toHaveBeenCalled();
     });
 
@@ -222,7 +292,7 @@ describe('transactionsSlice', () => {
         toAccountId: 'acc2',
         date: '2026-05-10T00:00:00.000',
       };
-      store.setState({ transactions: [oldTx] });
+      store.getState().addTransaction(oldTx);
 
       const updatedTx: Transaction = {
         ...oldTx,
@@ -230,7 +300,8 @@ describe('transactionsSlice', () => {
       };
 
       store.getState().editTransaction(updatedTx);
-      expect(mockDb.runSync).toHaveBeenCalled();
+      expect(store.getState().accounts[0].currentBalance).toBe(800);
+      expect(store.getState().accounts[1].currentBalance).toBe(700);
     });
 
     it('edits income transaction and updates balance accordingly', () => {
@@ -242,15 +313,10 @@ describe('transactionsSlice', () => {
         accountId: 'acc1',
         date: '2026-05-10T00:00:00.000',
       };
-      store.setState({ transactions: [oldTx] });
+      store.getState().addTransaction(oldTx);
 
-      const updatedTx: Transaction = {
-        ...oldTx,
-        amount: 300,
-      };
-
-      store.getState().editTransaction(updatedTx);
-      expect(mockDb.runSync).toHaveBeenCalled();
+      store.getState().editTransaction({ ...oldTx, amount: 300 });
+      expect(store.getState().accounts[0].currentBalance).toBe(1300);
     });
 
     it('edits adjustment transaction and recalculates account balance', () => {
@@ -263,20 +329,10 @@ describe('transactionsSlice', () => {
         date: '2026-05-10T00:00:00.000',
         note: 'Balance Adjustment',
       };
-      store.setState({
-        transactions: [oldTx],
-        accounts: [
-          { id: 'acc1', name: 'Checking', currentBalance: 1200 } as any,
-          { id: 'acc2', name: 'Savings', currentBalance: 500 } as any,
-        ],
-      });
+      store.getState().addTransaction(oldTx);
+      expect(store.getState().accounts[0].currentBalance).toBe(1200);
 
-      const updatedTx: Transaction = {
-        ...oldTx,
-        amount: -100,
-      };
-
-      store.getState().editTransaction(updatedTx);
+      store.getState().editTransaction({ ...oldTx, amount: -100 });
 
       expect(store.getState().accounts[0].currentBalance).toBe(900);
       expect(store.getState().transactions[0].amount).toBe(-100);
@@ -291,7 +347,7 @@ describe('transactionsSlice', () => {
         accountId: 'acc1',
         date: '2026-05-10T00:00:00.000',
       };
-      store.setState({ transactions: [tx] });
+      store.getState().addTransaction(tx);
       mockDb.withTransactionSync.mockImplementationOnce(() => {
         throw new Error('Lock timeout');
       });
@@ -317,7 +373,8 @@ describe('transactionsSlice', () => {
         accountId: 'acc1',
         date: '2026-05-10T00:00:00.000',
       };
-      store.setState({ transactions: [tx] });
+      store.getState().addTransaction(tx);
+      expect(store.getState().accounts[0].currentBalance).toBe(800);
 
       store.getState().deleteTransaction('tx1', 'acc1', 200, 'expense');
 
@@ -328,13 +385,36 @@ describe('transactionsSlice', () => {
         'DELETE FROM transactions WHERE id = ?',
         ['tx1'],
       );
-      // Balance rolled back: 1000 + 200 = 1200
-      expect(store.getState().accounts[0].currentBalance).toBe(1200);
+      expect(store.getState().accounts[0].currentBalance).toBe(1000);
       expect(store.getState().transactions).toHaveLength(0);
       expect(mockRefreshAnalytics).toHaveBeenCalled();
     });
 
-    it('deletes transfer transaction and restores balances on both accounts', () => {
+    it('is strictly idempotent when called twice for the same transaction id', () => {
+      const tx: Transaction = {
+        id: 'tx_double_del',
+        type: 'expense',
+        amount: 200,
+        categoryId: 'c1',
+        accountId: 'acc1',
+        date: '2026-05-10T00:00:00.000',
+      };
+      store.getState().addTransaction(tx);
+      expect(store.getState().accounts[0].currentBalance).toBe(800);
+
+      store
+        .getState()
+        .deleteTransaction('tx_double_del', 'acc1', 200, 'expense');
+      store
+        .getState()
+        .deleteTransaction('tx_double_del', 'acc1', 200, 'expense');
+
+      expect(store.getState().accounts[0].currentBalance).toBe(1000);
+      expect(mockDb.accountsTable[0].currentBalance).toBe(1000);
+      expect(store.getState().transactions).toHaveLength(0);
+    });
+
+    it('deletes transfer transaction and restores balances on both accounts even when absent from memory', () => {
       const tx: Transaction = {
         id: 'tx_trans',
         type: 'transfer',
@@ -342,15 +422,15 @@ describe('transactionsSlice', () => {
         categoryId: null,
         accountId: 'acc1',
         toAccountId: 'acc2',
-        date: '2026-05-10T00:00:00.000',
+        date: '2026-01-10T00:00:00.000',
       };
-      store.setState({ transactions: [tx] });
+      store.getState().addTransaction(tx);
+      store.setState({ transactions: [] });
 
       store.getState().deleteTransaction('tx_trans', 'acc1', 300, 'transfer');
 
-      // acc1: 1000 + 300 = 1300, acc2: 500 - 300 = 200
-      expect(store.getState().accounts[0].currentBalance).toBe(1300);
-      expect(store.getState().accounts[1].currentBalance).toBe(200);
+      expect(store.getState().accounts[0].currentBalance).toBe(1000);
+      expect(store.getState().accounts[1].currentBalance).toBe(500);
     });
 
     it('deletes positive and negative adjustment transactions and reverses account balance', () => {
@@ -370,13 +450,10 @@ describe('transactionsSlice', () => {
         accountId: 'acc2',
         date: '2026-05-10T00:00:00.000',
       };
-      store.setState({
-        transactions: [posAdj, negAdj],
-        accounts: [
-          { id: 'acc1', name: 'Checking', currentBalance: 1400 } as any,
-          { id: 'acc2', name: 'Savings', currentBalance: 350 } as any,
-        ],
-      });
+      store.getState().addTransaction(posAdj);
+      store.getState().addTransaction(negAdj);
+      expect(store.getState().accounts[0].currentBalance).toBe(1400);
+      expect(store.getState().accounts[1].currentBalance).toBe(350);
 
       store.getState().deleteTransaction('tx_adj_1', 'acc1', 400, 'adjustment');
       expect(store.getState().accounts[0].currentBalance).toBe(1000);
@@ -400,13 +477,8 @@ describe('transactionsSlice', () => {
         date: '2026-05-10T10:00:00.000',
         note: 'Balance Adjustment',
       };
-      store.setState({
-        transactions: [negAdj],
-        accounts: [
-          { id: 'acc1', name: 'Checking', currentBalance: 700 } as any,
-          { id: 'acc2', name: 'Savings', currentBalance: 500 } as any,
-        ],
-      });
+      store.getState().addTransaction(negAdj);
+      expect(store.getState().accounts[0].currentBalance).toBe(700);
 
       const converted = store.getState().convertAdjustmentTransaction({
         id: 'tx_adj_neg',
@@ -431,11 +503,6 @@ describe('transactionsSlice', () => {
       expect(store.getState().transactions[0].type).toBe('expense');
       expect(store.getState().accounts[0].currentBalance).toBe(700);
       expect(mockRefreshAnalytics).toHaveBeenCalled();
-
-      const accountUpdateCalls = mockDb.runSync.mock.calls.filter(
-        (call: unknown[]) => (call[0] as string).includes('UPDATE accounts'),
-      );
-      expect(accountUpdateCalls).toHaveLength(0);
     });
 
     it('converts a positive adjustment to an income without changing the account balance', () => {
@@ -448,12 +515,8 @@ describe('transactionsSlice', () => {
         date: '2026-05-10T10:00:00.000',
         note: 'Balance Adjustment',
       };
-      store.setState({
-        transactions: [posAdj],
-        accounts: [
-          { id: 'acc1', name: 'Checking', currentBalance: 1500 } as any,
-        ],
-      });
+      store.getState().addTransaction(posAdj);
+      expect(store.getState().accounts[0].currentBalance).toBe(1500);
 
       const converted = store.getState().convertAdjustmentTransaction({
         id: 'tx_adj_pos',
@@ -472,6 +535,34 @@ describe('transactionsSlice', () => {
       expect(converted?.note).toBe('Freelance payout');
       expect(store.getState().accounts[0].currentBalance).toBe(1500);
       expect(store.getState().transactions).toHaveLength(1);
+    });
+
+    it('atomically updates amount and account when converting an adjustment with overrides', () => {
+      const posAdj: Transaction = {
+        id: 'tx_adj_atomic',
+        type: 'adjustment',
+        amount: 500,
+        categoryId: null,
+        accountId: 'acc1',
+        date: '2026-05-10T10:00:00.000',
+        note: 'Balance Adjustment',
+      };
+      store.getState().addTransaction(posAdj);
+
+      const converted = store.getState().convertAdjustmentTransaction({
+        id: 'tx_adj_atomic',
+        targetType: 'expense',
+        categoryId: 'cat-food',
+        amount: 200,
+        accountId: 'acc2',
+        note: 'Moved expense',
+      });
+
+      expect(converted?.type).toBe('expense');
+      expect(converted?.amount).toBe(200);
+      expect(converted?.accountId).toBe('acc2');
+      expect(store.getState().accounts[0].currentBalance).toBe(1000);
+      expect(store.getState().accounts[1].currentBalance).toBe(300);
     });
 
     it('rejects invalid conversion directions and missing or non-adjustment transactions', () => {
@@ -503,6 +594,7 @@ describe('transactionsSlice', () => {
         date: '2026-05-10T10:00:00.000',
       };
 
+      mockDb.seed([baseAcc1, baseAcc2], [negAdj, posAdj, normalExp]);
       store.setState({ transactions: [negAdj, posAdj, normalExp] });
 
       expect(
@@ -537,7 +629,6 @@ describe('transactionsSlice', () => {
         }),
       ).toBeNull();
 
-      expect(mockDb.withTransactionSync).not.toHaveBeenCalled();
       errorSpy.mockRestore();
     });
   });

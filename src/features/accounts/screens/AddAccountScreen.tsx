@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { router, useLocalSearchParams, Stack } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -14,6 +14,8 @@ import { Button, Text, TextInput, useTheme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BannerAdComponent } from '../../../shared/components/BannerAdComponent';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
+import { useSubmissionLock } from '../../../shared/hooks/useSubmissionLock';
+import { useModalRouteLock } from '../../../utils/navigationUtils';
 import { COLORS } from '../../../constants';
 import {
   Account,
@@ -22,7 +24,6 @@ import {
   useTranslation,
 } from '../../../store/useStore';
 import { AppTheme } from '../../../theme/theme';
-import { getLocalISOString } from '../../../utils/dateUtils';
 import { formatNumber } from '../../../utils/formatters';
 
 export const AddAccountScreen = () => {
@@ -43,7 +44,6 @@ export const AddAccountScreen = () => {
 
   const addAccount = useStore((state) => state.addAccount);
   const editAccount = useStore((state) => state.editAccount);
-  const adjustAccountBalance = useStore((state) => state.adjustAccountBalance);
   const deleteAccount = useStore((state) => state.deleteAccount);
   const currency = useStore((state) => state.currency);
   const accounts = useStore((state) => state.accounts);
@@ -52,6 +52,35 @@ export const AddAccountScreen = () => {
   const styles = defaultStyles(theme);
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
+  const { isSubmitting, runLocked } = useSubmissionLock();
+  useModalRouteLock('/add-account');
+  const draftIdRef = useRef(
+    `${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 9)}`,
+  );
+
+  const isDecimalCurrency =
+    currency !== 'COP' &&
+    currency !== 'CLP' &&
+    currency !== 'PYG' &&
+    currency !== 'XAF';
+
+  const formatBalanceForInput = (val: number): string => {
+    const isNegative = val < 0;
+    const absVal = Math.abs(val);
+    if (!isDecimalCurrency) {
+      const formatted = formatNumber(absVal, language);
+      return isNegative && absVal > 0 ? `-${formatted}` : formatted;
+    }
+    const decimalSep = language === 'es' ? ',' : '.';
+    const thousandSep = language === 'es' ? '.' : ',';
+    const parts = absVal.toString().split('.');
+    const formattedInt = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, thousandSep);
+    const decimalPart = parts[1] ? parts[1].substring(0, 2) : '';
+    const combined = decimalPart
+      ? `${formattedInt}${decimalSep}${decimalPart}`
+      : formattedInt;
+    return isNegative && absVal > 0 ? `-${combined}` : combined;
+  };
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [name, setName] = useState(
@@ -59,7 +88,7 @@ export const AddAccountScreen = () => {
   );
   const [type, setType] = useState<AccountType>(editingAccount?.type || 'cash');
   const [displayBalance, setDisplayBalance] = useState(
-    editingAccount ? formatNumber(editingAccount.currentBalance, language) : '',
+    editingAccount ? formatBalanceForInput(editingAccount.currentBalance) : '',
   );
   const [balance, setBalance] = useState(editingAccount?.currentBalance || 0);
   const [color, setColor] = useState(editingAccount?.color || COLORS[0]);
@@ -74,51 +103,104 @@ export const AddAccountScreen = () => {
 
     const finalBalance = balance;
 
-    if (isEditing) {
-      editAccount({
-        ...editingAccount,
-        name: name.trim(),
-        type: type,
-        color: color,
-        currency: currency,
-        currentBalance: editingAccount.currentBalance,
-      });
-
-      if (finalBalance !== editingAccount.currentBalance) {
-        adjustAccountBalance(
-          editingAccount.id,
-          finalBalance,
+    void runLocked(() => {
+      if (isEditing && editingAccount) {
+        editAccount(
+          {
+            ...editingAccount,
+            name: name.trim(),
+            type: type,
+            color: color,
+            currency: currency,
+            currentBalance: finalBalance,
+          },
           t('balanceAdjustment'),
-          getLocalISOString(),
         );
+      } else {
+        addAccount({
+          id: draftIdRef.current,
+          name: name.trim(),
+          type: type,
+          initialBalance: finalBalance,
+          currentBalance: finalBalance,
+          color: color,
+          currency: currency,
+          displayOrder: 0,
+        });
       }
-    } else {
-      addAccount({
-        id: Date.now().toString(),
-        name: name.trim(),
-        type: type,
-        initialBalance: finalBalance,
-        currentBalance: finalBalance,
-        color: color,
-        currency: currency,
-        displayOrder: 0,
-      });
-    }
 
-    router.back();
+      router.back();
+    }, true);
   };
 
   const handleBalanceChange = (text: string) => {
-    const onlyDigits = text.replace(/\D/g, '');
-    if (onlyDigits === '') {
-      setDisplayBalance('');
+    const isNegative = text.trim().startsWith('-');
+    const thousandSep = language === 'es' ? '.' : ',';
+    const decimalSep = language === 'es' ? ',' : '.';
+
+    if (!isDecimalCurrency) {
+      const onlyDigits = text.replace(/\D/g, '');
+      if (onlyDigits === '') {
+        setDisplayBalance(isNegative ? '-' : '');
+        setBalance(0);
+        return;
+      }
+      const num = parseInt(onlyDigits, 10);
+      setBalance(isNegative ? -num : num);
+      const formatted = onlyDigits.replace(
+        /\B(?=(\d{3})+(?!\d))/g,
+        thousandSep,
+      );
+      setDisplayBalance(isNegative ? `-${formatted}` : formatted);
+      return;
+    }
+
+    let processedText = text;
+    if (language === 'es') {
+      if (/\.\d{1,2}$/.test(processedText)) {
+        processedText = processedText.replace(/\.(\d{1,2})$/, ',$1');
+      } else if (processedText.endsWith('.')) {
+        processedText = processedText.slice(0, -1) + ',';
+      }
+    }
+
+    const cleanText = processedText.replace(/[^0-9.,]/g, '');
+    if (cleanText === '') {
+      setDisplayBalance(isNegative ? '-' : '');
       setBalance(0);
       return;
     }
-    const num = parseInt(onlyDigits, 10);
-    setBalance(num);
-    const separator = language === 'es' ? '.' : ',';
-    setDisplayBalance(onlyDigits.replace(/\B(?=(\d{3})+(?!\d))/g, separator));
+
+    const firstSepIdx = cleanText.indexOf(decimalSep);
+    let formatted: string;
+    if (firstSepIdx === -1) {
+      formatted = cleanText
+        .replace(/\D/g, '')
+        .replace(/\B(?=(\d{3})+(?!\d))/g, thousandSep);
+    } else {
+      const integerPart = cleanText
+        .substring(0, firstSepIdx)
+        .replace(/\D/g, '');
+      const decimalPart = cleanText
+        .substring(firstSepIdx + 1)
+        .replace(/\D/g, '')
+        .substring(0, 2);
+      const formattedInt = integerPart.replace(
+        /\B(?=(\d{3})+(?!\d))/g,
+        thousandSep,
+      );
+      formatted = `${formattedInt}${decimalSep}${decimalPart}`;
+    }
+
+    const numericString = formatted
+      .split(thousandSep)
+      .join('')
+      .replace(decimalSep, '.');
+    const parsed = parseFloat(numericString);
+    const signedVal = isNaN(parsed) ? 0 : isNegative ? -parsed : parsed;
+
+    setBalance(signedVal);
+    setDisplayBalance(isNegative && formatted ? `-${formatted}` : formatted);
   };
 
   const handleDelete = () => {
@@ -137,8 +219,10 @@ export const AddAccountScreen = () => {
           text: t('delete'),
           style: 'destructive',
           onPress: () => {
-            deleteAccount(editingAccount.id);
-            router.replace('/accounts');
+            void runLocked(() => {
+              deleteAccount(editingAccount.id);
+              router.replace('/accounts');
+            }, true);
           },
         },
       ],
@@ -393,7 +477,8 @@ export const AddAccountScreen = () => {
         <Button
           mode="contained"
           onPress={handleSave}
-          disabled={!isNameValid}
+          disabled={!isNameValid || isSubmitting}
+          loading={isSubmitting}
           style={[
             styles.saveBtn,
             {

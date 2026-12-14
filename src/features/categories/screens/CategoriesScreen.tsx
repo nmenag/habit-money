@@ -1,5 +1,6 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
+import { safePush } from '../../../utils/navigationUtils';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   LayoutAnimation,
@@ -78,7 +79,7 @@ export const CategoriesScreen = () => {
             },
           ]}
           onPress={() =>
-            router.push({
+            safePush({
               pathname: '/add-category',
               params: { category: JSON.stringify(item) },
             })
@@ -412,7 +413,7 @@ export const CategoriesScreen = () => {
           },
         ]}
         color="#fff"
-        onPress={() => router.push('/add-category')}
+        onPress={() => safePush('/add-category')}
       />
     </View>
   );

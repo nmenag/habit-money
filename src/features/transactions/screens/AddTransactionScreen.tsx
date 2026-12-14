@@ -47,6 +47,8 @@ import {
   roundCurrency,
 } from '../../../utils/transactionUtils';
 import { BottomSheet } from '../../../shared/components';
+import { useSubmissionLock } from '../../../shared/hooks/useSubmissionLock';
+import { useModalRouteLock } from '../../../utils/navigationUtils';
 import { ExpenseFormFields } from '../components/ExpenseFormFields';
 import { IncomeFormFields } from '../components/IncomeFormFields';
 import { TransferFormFields } from '../components/TransferFormFields';
@@ -429,6 +431,23 @@ export const AddTransactionScreen = () => {
   const [isAmountFocused, setIsAmountFocused] = useState(false);
 
   const scrollViewRef = useRef<ScrollView>(null);
+  const noteScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const draftIdRef = useRef(
+    `${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 9)}`,
+  );
+  const duplicateIdRef = useRef(
+    `${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 9)}`,
+  );
+  const { isSubmitting, runLocked } = useSubmissionLock();
+  useModalRouteLock('/add-transaction');
+
+  useEffect(() => {
+    return () => {
+      if (noteScrollTimerRef.current) {
+        clearTimeout(noteScrollTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleGoBack = useCallback(() => {
     if (router.canGoBack()) {
@@ -461,7 +480,10 @@ export const AddTransactionScreen = () => {
   }, []);
 
   const handleNoteFocus = () => {
-    setTimeout(() => {
+    if (noteScrollTimerRef.current) {
+      clearTimeout(noteScrollTimerRef.current);
+    }
+    noteScrollTimerRef.current = setTimeout(() => {
       scrollViewRef.current?.scrollToEnd({ animated: true });
     }, 150);
   };
@@ -615,33 +637,19 @@ export const AddTransactionScreen = () => {
         return;
       }
 
-      const currentSignedAmount =
-        targetType === 'expense' ? -Math.abs(amount) : Math.abs(amount);
-      const originalSignedAmount =
-        getAdjustmentSignedAmount(editingTransaction);
-
-      if (
-        currentSignedAmount !== originalSignedAmount ||
-        selectedAccount !== editingTransaction.accountId
-      ) {
-        editTransaction({
-          ...editingTransaction,
-          type: 'adjustment',
+      void runLocked(() => {
+        convertAdjustmentTransaction({
+          id: editingTransaction.id,
+          targetType,
+          categoryId: selectedCategory,
+          budgetId: targetType === 'expense' ? selectedBudget || null : null,
+          date: getLocalISOString(selectedDate),
+          note,
+          amount: Math.abs(amount),
           accountId: selectedAccount,
-          amount: currentSignedAmount,
         });
-      }
-
-      convertAdjustmentTransaction({
-        id: editingTransaction.id,
-        targetType,
-        categoryId: selectedCategory,
-        budgetId: targetType === 'expense' ? selectedBudget || null : null,
-        date: getLocalISOString(selectedDate),
-        note,
-      });
-
-      handleGoBack();
+        handleGoBack();
+      }, true);
       return;
     }
 
@@ -655,33 +663,36 @@ export const AddTransactionScreen = () => {
     const finalNote =
       type === 'adjustment' ? note.trim() || t('balanceAdjustment') : note;
 
-    if (isEditing && editingTransaction) {
-      editTransaction({
-        id: editingTransaction.id,
-        type,
-        amount: finalAmount,
-        categoryId: isSpecialType ? null : selectedCategory || null,
-        accountId: selectedAccount,
-        budgetId: isSpecialType ? null : selectedBudget || null,
-        date: getLocalISOString(selectedDate),
-        note: finalNote,
-        toAccountId: type === 'transfer' ? selectedToAccount : null,
-      });
-    } else {
-      addTransaction({
-        id: Date.now().toString(),
-        type,
-        amount: finalAmount,
-        categoryId: isSpecialType ? null : selectedCategory || null,
-        accountId: selectedAccount,
-        budgetId: isSpecialType ? null : selectedBudget || null,
-        date: getLocalISOString(selectedDate),
-        note: finalNote,
-        toAccountId: type === 'transfer' ? selectedToAccount : null,
-      });
-    }
+    void runLocked(() => {
+      if (isEditing && editingTransaction) {
+        editTransaction({
+          id: editingTransaction.id,
+          type,
+          amount: finalAmount,
+          categoryId: isSpecialType ? null : selectedCategory || null,
+          accountId: selectedAccount,
+          budgetId: isSpecialType ? null : selectedBudget || null,
+          date: getLocalISOString(selectedDate),
+          note: finalNote,
+          toAccountId: type === 'transfer' ? selectedToAccount : null,
+        });
+      } else {
+        addTransaction({
+          id: draftIdRef.current,
+          idempotencyKey: draftIdRef.current,
+          type,
+          amount: finalAmount,
+          categoryId: isSpecialType ? null : selectedCategory || null,
+          accountId: selectedAccount,
+          budgetId: isSpecialType ? null : selectedBudget || null,
+          date: getLocalISOString(selectedDate),
+          note: finalNote,
+          toAccountId: type === 'transfer' ? selectedToAccount : null,
+        });
+      }
 
-    handleGoBack();
+      handleGoBack();
+    }, true);
   };
 
   const handleDelete = () => {
@@ -691,15 +702,17 @@ export const AddTransactionScreen = () => {
         text: t('delete'),
         style: 'destructive',
         onPress: () => {
-          if (editingTransaction) {
-            deleteTransaction(
-              editingTransaction.id,
-              editingTransaction.accountId,
-              editingTransaction.amount,
-              editingTransaction.type,
-            );
-          }
-          handleGoBack();
+          void runLocked(() => {
+            if (editingTransaction) {
+              deleteTransaction(
+                editingTransaction.id,
+                editingTransaction.accountId,
+                editingTransaction.amount,
+                editingTransaction.type,
+              );
+            }
+            handleGoBack();
+          }, true);
         },
       },
     ]);
@@ -714,6 +727,14 @@ export const AddTransactionScreen = () => {
       Alert.alert(t('error'), t('selectAccount'));
       return;
     }
+    if (type === 'transfer' && !selectedToAccount) {
+      Alert.alert(t('error'), t('selectToAccount'));
+      return;
+    }
+    if (type === 'transfer' && selectedAccount === selectedToAccount) {
+      Alert.alert(t('error'), t('selectDifferentAccountForTransfer'));
+      return;
+    }
 
     const isSpecialType = type === 'transfer' || type === 'adjustment';
     const finalAmount =
@@ -723,19 +744,22 @@ export const AddTransactionScreen = () => {
           : Math.abs(amount)
         : amount;
 
-    addTransaction({
-      id: Date.now().toString(),
-      type,
-      amount: finalAmount,
-      categoryId: isSpecialType ? null : selectedCategory || null,
-      accountId: selectedAccount,
-      budgetId: isSpecialType ? null : selectedBudget || null,
-      date: getLocalISOString(),
-      note: note ? `${note} (${t('duplicate')})` : t('duplicate'),
-      toAccountId: type === 'transfer' ? selectedToAccount : null,
-    });
+    void runLocked(() => {
+      addTransaction({
+        id: duplicateIdRef.current,
+        idempotencyKey: duplicateIdRef.current,
+        type,
+        amount: finalAmount,
+        categoryId: isSpecialType ? null : selectedCategory || null,
+        accountId: selectedAccount,
+        budgetId: isSpecialType ? null : selectedBudget || null,
+        date: getLocalISOString(),
+        note: note ? `${note} (${t('duplicate')})` : t('duplicate'),
+        toAccountId: type === 'transfer' ? selectedToAccount : null,
+      });
 
-    handleGoBack();
+      handleGoBack();
+    }, true);
   };
 
   const formatAmountInput = useCallback(
@@ -2210,9 +2234,13 @@ export const AddTransactionScreen = () => {
           <TouchableOpacity
             style={[
               styles.primaryActionBtn,
-              { backgroundColor: theme.colors.primary },
+              {
+                backgroundColor: theme.colors.primary,
+                opacity: isSubmitting ? 0.6 : 1,
+              },
             ]}
             onPress={handleSave}
+            disabled={isSubmitting}
             activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel={

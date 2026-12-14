@@ -80,7 +80,14 @@ export const restoreFromJSON = async (
       return;
     }
 
-    if (!backup.data || !backup.data.accounts) {
+    if (
+      !backup?.data ||
+      !Array.isArray(backup.data.accounts) ||
+      !Array.isArray(backup.data.categories) ||
+      !Array.isArray(backup.data.transactions) ||
+      !Array.isArray(backup.data.budgets) ||
+      !Array.isArray(backup.data.settings)
+    ) {
       Alert.alert(t('error'), t('restoreError'));
       return;
     }
@@ -91,106 +98,112 @@ export const restoreFromJSON = async (
     const db = getDb();
 
     db.execSync('PRAGMA foreign_keys = OFF;');
-    db.execSync('DELETE FROM transactions;');
-    db.execSync('DELETE FROM accounts;');
-    db.execSync('DELETE FROM categories;');
-    db.execSync('DELETE FROM budgets;');
-    db.execSync('DELETE FROM settings;');
-
-    const insertAccount = db.prepareSync(
-      'INSERT INTO accounts (id, name, type, initialBalance, currentBalance, color, currency, displayOrder) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    );
     try {
-      accounts.forEach((a: any) =>
-        insertAccount.executeSync([
-          a.id,
-          a.name,
-          a.type,
-          a.initialBalance,
-          a.currentBalance,
-          a.color,
-          a.currency || 'COP',
-          a.displayOrder || 0,
-        ]),
-      );
-    } finally {
-      insertAccount.finalizeSync();
-    }
+      db.withTransactionSync(() => {
+        db.execSync('DELETE FROM transactions;');
+        db.execSync('DELETE FROM accounts;');
+        db.execSync('DELETE FROM categories;');
+        db.execSync('DELETE FROM budgets;');
+        db.execSync('DELETE FROM settings;');
 
-    const insertCategory = db.prepareSync(
-      'INSERT INTO categories (id, name, type, icon, color, displayOrder) VALUES (?, ?, ?, ?, ?, ?)',
-    );
-    try {
-      categories.forEach((c: any) =>
-        insertCategory.executeSync([
-          c.id,
-          c.name,
-          c.type,
-          c.icon,
-          c.color,
-          c.displayOrder || 0,
-        ]),
-      );
-    } finally {
-      insertCategory.finalizeSync();
-    }
+        const insertAccount = db.prepareSync(
+          'INSERT INTO accounts (id, name, type, initialBalance, currentBalance, color, currency, displayOrder) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        );
+        try {
+          accounts.forEach((a: any) =>
+            insertAccount.executeSync([
+              a.id,
+              a.name,
+              a.type,
+              a.initialBalance,
+              a.currentBalance,
+              a.color,
+              a.currency || 'COP',
+              a.displayOrder || 0,
+            ]),
+          );
+        } finally {
+          insertAccount.finalizeSync();
+        }
 
-    const insertTransaction = db.prepareSync(
-      'INSERT INTO transactions (id, type, amount, categoryId, accountId, budgetId, date, note, toAccountId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    );
-    try {
-      (transactions || []).forEach((t: any) => {
-        const legacyAdj = isLegacyAdjustment(t);
-        const normalizedType = legacyAdj ? 'adjustment' : t.type;
-        const normalizedAmount = legacyAdj
-          ? t.type === 'expense'
-            ? -Math.abs(t.amount)
-            : Math.abs(t.amount)
-          : t.amount;
-        insertTransaction.executeSync([
-          t.id,
-          normalizedType,
-          normalizedAmount,
-          t.categoryId,
-          t.accountId,
-          t.budgetId,
-          t.date,
-          t.note,
-          t.toAccountId || null,
-        ]);
+        const insertCategory = db.prepareSync(
+          'INSERT INTO categories (id, name, type, icon, color, displayOrder) VALUES (?, ?, ?, ?, ?, ?)',
+        );
+        try {
+          categories.forEach((c: any) =>
+            insertCategory.executeSync([
+              c.id,
+              c.name,
+              c.type,
+              c.icon,
+              c.color,
+              c.displayOrder || 0,
+            ]),
+          );
+        } finally {
+          insertCategory.finalizeSync();
+        }
+
+        const insertTransaction = db.prepareSync(
+          'INSERT INTO transactions (id, type, amount, categoryId, accountId, budgetId, date, note, toAccountId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        );
+        try {
+          transactions.forEach((tx: any) => {
+            const legacyAdj = isLegacyAdjustment(tx);
+            const normalizedType = legacyAdj ? 'adjustment' : tx.type;
+            const normalizedAmount = legacyAdj
+              ? tx.type === 'expense'
+                ? -Math.abs(tx.amount)
+                : Math.abs(tx.amount)
+              : tx.amount;
+            insertTransaction.executeSync([
+              tx.id,
+              normalizedType,
+              normalizedAmount,
+              tx.categoryId,
+              tx.accountId,
+              tx.budgetId,
+              tx.date,
+              tx.note,
+              tx.toAccountId || null,
+            ]);
+          });
+        } finally {
+          insertTransaction.finalizeSync();
+        }
+
+        const insertBudget = db.prepareSync(
+          'INSERT INTO budgets (id, name, amount, color, categoryId, displayOrder) VALUES (?, ?, ?, ?, ?, ?)',
+        );
+        try {
+          budgets.forEach((b: any) =>
+            insertBudget.executeSync([
+              b.id,
+              b.name || '',
+              b.amount,
+              b.color,
+              b.categoryId,
+              b.displayOrder || 0,
+            ]),
+          );
+        } finally {
+          insertBudget.finalizeSync();
+        }
+
+        const insertSetting = db.prepareSync(
+          'INSERT INTO settings (id, val) VALUES (?, ?)',
+        );
+        try {
+          settings.forEach((s: any) =>
+            insertSetting.executeSync([s.id, s.val]),
+          );
+        } finally {
+          insertSetting.finalizeSync();
+        }
       });
     } finally {
-      insertTransaction.finalizeSync();
+      db.execSync('PRAGMA foreign_keys = ON;');
     }
-
-    const insertBudget = db.prepareSync(
-      'INSERT INTO budgets (id, name, amount, color, categoryId, displayOrder) VALUES (?, ?, ?, ?, ?, ?)',
-    );
-    try {
-      budgets.forEach((b: any) =>
-        insertBudget.executeSync([
-          b.id,
-          b.name || '',
-          b.amount,
-          b.color,
-          b.categoryId,
-          b.displayOrder || 0,
-        ]),
-      );
-    } finally {
-      insertBudget.finalizeSync();
-    }
-
-    const insertSetting = db.prepareSync(
-      'INSERT INTO settings (id, val) VALUES (?, ?)',
-    );
-    try {
-      settings.forEach((s: any) => insertSetting.executeSync([s.id, s.val]));
-    } finally {
-      insertSetting.finalizeSync();
-    }
-
-    db.execSync('PRAGMA foreign_keys = ON;');
 
     try {
       const today = getLocalDateString();

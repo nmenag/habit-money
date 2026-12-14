@@ -1,13 +1,14 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
 import { StateCreator } from 'zustand';
 import { getDb } from '../../db/schema';
-import { Budget, Transaction, TransactionType } from '../types';
+import { Account, Budget, Transaction, TransactionType } from '../types';
 import type { AppStore } from '../useStore';
 import { ProductAnalyticsService } from '../../services/ProductAnalyticsService';
 import {
   buildConvertedAdjustmentTransaction,
   canConvertAdjustmentTo,
   ConvertAdjustmentInput,
-  getTransactionBalanceModifier,
+  getAdjustmentSignedAmount,
   isAdjustmentTransaction,
   roundCurrency,
   sanitizeConvertedNote,
@@ -30,6 +31,68 @@ export interface TransactionsSlice {
   ) => void;
 }
 
+const recalculateAccountsInDb = (
+  db: SQLiteDatabase,
+  accountIds: (string | null | undefined)[],
+): Account[] => {
+  const uniqueIds = Array.from(
+    new Set(accountIds.filter((id): id is string => Boolean(id))),
+  );
+  const updatedAccounts: Account[] = [];
+
+  for (const accId of uniqueIds) {
+    db.runSync(
+      `UPDATE accounts
+       SET currentBalance = ROUND(
+         initialBalance + COALESCE((
+           SELECT SUM(
+             CASE
+               WHEN type = 'income' AND accountId = accounts.id THEN amount
+               WHEN type = 'expense' AND accountId = accounts.id THEN -amount
+               WHEN type = 'adjustment' AND accountId = accounts.id THEN amount
+               WHEN type = 'transfer' AND accountId = accounts.id THEN -amount
+               WHEN type = 'transfer' AND toAccountId = accounts.id THEN amount
+               ELSE 0
+             END
+           )
+           FROM transactions
+           WHERE accountId = accounts.id OR toAccountId = accounts.id
+         ), 0),
+         2
+       )
+       WHERE id = ?`,
+      [accId],
+    );
+
+    const row = db.getFirstSync<Account>(
+      'SELECT id, name, type, initialBalance, currentBalance, color, currency, displayOrder FROM accounts WHERE id = ?',
+      [accId],
+    );
+    if (row) {
+      updatedAccounts.push(row);
+    }
+  }
+
+  return updatedAccounts;
+};
+
+const mergeUpdatedAccounts = (
+  current: Account[],
+  updated: Account[],
+): Account[] => {
+  if (updated.length === 0) {
+    return current;
+  }
+  const map = new Map(updated.map((acc) => [acc.id, acc]));
+  return current.map((acc) => map.get(acc.id) ?? acc);
+};
+
+const sortTransactionsDesc = (items: Transaction[]): Transaction[] => {
+  return [...items].sort(
+    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
+  );
+};
+
 export const createTransactionsSlice: StateCreator<
   AppStore,
   [],
@@ -41,7 +104,7 @@ export const createTransactionsSlice: StateCreator<
   loadTransactions: (limit = 1000) => {
     const db = getDb();
     const transactions = db.getAllSync<Transaction>(
-      `SELECT id, type, amount, categoryId, accountId, budgetId, date, note, toAccountId FROM transactions ORDER BY date DESC LIMIT ${limit}`,
+      `SELECT id, type, amount, categoryId, accountId, budgetId, date, note, toAccountId, idempotencyKey FROM transactions ORDER BY date DESC LIMIT ${limit}`,
     );
     set({ transactions });
   },
@@ -49,7 +112,7 @@ export const createTransactionsSlice: StateCreator<
   loadFullData: () => {
     const db = getDb();
     const transactions = db.getAllSync<Transaction>(
-      'SELECT id, type, amount, categoryId, accountId, budgetId, date, note, toAccountId FROM transactions ORDER BY date DESC',
+      'SELECT id, type, amount, categoryId, accountId, budgetId, date, note, toAccountId, idempotencyKey FROM transactions ORDER BY date DESC',
     );
     const budgets = db.getAllSync<Budget>(
       'SELECT id, name, amount, color, categoryId, displayOrder FROM budgets ORDER BY displayOrder ASC, id ASC',
@@ -59,192 +122,172 @@ export const createTransactionsSlice: StateCreator<
   },
 
   addTransaction: (transaction) => {
+    if (!transaction.accountId) {
+      console.error('addTransaction: Missing accountId');
+      return;
+    }
+    if (transaction.type !== 'adjustment' && transaction.amount <= 0) {
+      console.error('addTransaction: Amount must be positive');
+      return;
+    }
+    if (
+      transaction.type === 'transfer' &&
+      (!transaction.toAccountId ||
+        transaction.accountId === transaction.toAccountId)
+    ) {
+      console.error('addTransaction: Invalid transfer destination account');
+      return;
+    }
+
     const db = getDb();
-    const amountModifier = getTransactionBalanceModifier(
-      transaction.type,
-      transaction.amount,
-    );
+    const normalizedTx: Transaction = {
+      ...transaction,
+      amount: roundCurrency(transaction.amount),
+      categoryId: transaction.categoryId ?? null,
+      budgetId: transaction.budgetId ?? null,
+      note: transaction.note ?? null,
+      toAccountId: transaction.toAccountId ?? null,
+      idempotencyKey: transaction.idempotencyKey ?? null,
+    };
+
+    let inserted = false;
+    let updatedAccounts: Account[] = [];
+
+    db.withTransactionSync(() => {
+      if (normalizedTx.idempotencyKey) {
+        const existingByKey = db.getFirstSync<{ id: string }>(
+          'SELECT id FROM transactions WHERE idempotencyKey = ?',
+          [normalizedTx.idempotencyKey],
+        );
+        if (existingByKey) {
+          return;
+        }
+      }
+
+      const result = db.runSync(
+        'INSERT OR IGNORE INTO transactions (id, type, amount, categoryId, accountId, budgetId, date, note, toAccountId, idempotencyKey) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          normalizedTx.id ?? '',
+          normalizedTx.type ?? '',
+          normalizedTx.amount ?? 0,
+          normalizedTx.categoryId ?? null,
+          normalizedTx.accountId ?? '',
+          normalizedTx.budgetId ?? null,
+          normalizedTx.date ?? '',
+          normalizedTx.note ?? null,
+          normalizedTx.toAccountId ?? null,
+          normalizedTx.idempotencyKey ?? null,
+        ],
+      );
+
+      if (
+        result &&
+        typeof result.changes === 'number' &&
+        result.changes === 0
+      ) {
+        return;
+      }
+
+      inserted = true;
+      updatedAccounts = recalculateAccountsInDb(db, [
+        normalizedTx.accountId,
+        normalizedTx.toAccountId,
+      ]);
+    });
+
+    if (!inserted) {
+      return;
+    }
 
     const isFirstTransaction = get().transactions.length === 0;
     if (isFirstTransaction) {
       ProductAnalyticsService.logFirstTransactionCreated().catch(() => {});
     }
     ProductAnalyticsService.logTransactionCreated(
-      transaction.type || 'expense',
+      normalizedTx.type || 'expense',
     ).catch(() => {});
 
-    db.withTransactionSync(() => {
-      db.runSync(
-        'INSERT INTO transactions (id, type, amount, categoryId, accountId, budgetId, date, note, toAccountId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [
-          transaction.id ?? '',
-          transaction.type ?? '',
-          transaction.amount ?? 0,
-          transaction.categoryId ?? null,
-          transaction.accountId ?? '',
-          transaction.budgetId ?? null,
-          transaction.date ?? '',
-          transaction.note ?? null,
-          transaction.toAccountId ?? null,
-        ],
-      );
-
-      if (transaction.type === 'transfer' && transaction.toAccountId) {
-        db.runSync(
-          'UPDATE accounts SET currentBalance = currentBalance - ? WHERE id = ?',
-          [transaction.amount ?? 0, transaction.accountId ?? null],
-        );
-        db.runSync(
-          'UPDATE accounts SET currentBalance = currentBalance + ? WHERE id = ?',
-          [transaction.amount ?? 0, transaction.toAccountId ?? null],
-        );
-      } else {
-        db.runSync(
-          'UPDATE accounts SET currentBalance = currentBalance + ? WHERE id = ?',
-          [amountModifier ?? 0, transaction.accountId ?? null],
-        );
-      }
-    });
-
-    set((state) => {
-      const updatedAccounts = state.accounts.map((acc) => {
-        if (transaction.type === 'transfer' && transaction.toAccountId) {
-          if (acc.id === transaction.accountId) {
-            return {
-              ...acc,
-              currentBalance: roundCurrency(
-                acc.currentBalance - transaction.amount,
-              ),
-            };
-          }
-          if (acc.id === transaction.toAccountId) {
-            return {
-              ...acc,
-              currentBalance: roundCurrency(
-                acc.currentBalance + transaction.amount,
-              ),
-            };
-          }
-        } else if (acc.id === transaction.accountId) {
-          return {
-            ...acc,
-            currentBalance: roundCurrency(acc.currentBalance + amountModifier),
-          };
-        }
-        return acc;
-      });
-      return {
-        transactions: [transaction, ...state.transactions].sort(
-          (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
-        ),
-        accounts: updatedAccounts,
-      };
-    });
+    set((state) => ({
+      transactions: sortTransactionsDesc([normalizedTx, ...state.transactions]),
+      accounts: mergeUpdatedAccounts(state.accounts, updatedAccounts),
+    }));
 
     get().refreshAnalytics();
   },
 
   editTransaction: (transaction) => {
-    const db = getDb();
-    const oldTransaction = get().transactions.find(
-      (t) => t.id === transaction.id,
-    );
-    if (!oldTransaction) {
-      console.error(
-        'editTransaction: Old transaction not found',
-        transaction.id,
-      );
+    if (!transaction.accountId) {
+      console.error('editTransaction: Missing accountId');
+      return;
+    }
+    if (transaction.type !== 'adjustment' && transaction.amount <= 0) {
+      console.error('editTransaction: Amount must be positive');
+      return;
+    }
+    if (
+      transaction.type === 'transfer' &&
+      (!transaction.toAccountId ||
+        transaction.accountId === transaction.toAccountId)
+    ) {
+      console.error('editTransaction: Invalid transfer destination account');
       return;
     }
 
-    const isConvertingFromAdjustment =
-      isAdjustmentTransaction(oldTransaction) &&
-      (transaction.type === 'income' || transaction.type === 'expense') &&
-      !isAdjustmentTransaction(transaction);
-
-    if (
-      isConvertingFromAdjustment &&
-      (transaction.type === 'income' || transaction.type === 'expense')
-    ) {
-      if (!canConvertAdjustmentTo(oldTransaction, transaction.type)) {
-        console.error(
-          'editTransaction: Invalid adjustment conversion direction',
-          oldTransaction.id,
-        );
-        return;
-      }
-    }
-
-    const normalizedTransaction: Transaction = isConvertingFromAdjustment
-      ? {
-          ...transaction,
-          accountId: oldTransaction.accountId,
-          amount: Math.abs(oldTransaction.amount),
-          note: sanitizeConvertedNote(transaction.note),
-          toAccountId: null,
-        }
-      : transaction;
-
-    ProductAnalyticsService.logTransactionUpdated(
-      normalizedTransaction.type || 'expense',
-    ).catch(() => {});
+    const db = getDb();
+    let normalizedTransaction: Transaction | null = null;
+    let updatedAccounts: Account[] = [];
 
     try {
-      const oldModifier = -getTransactionBalanceModifier(
-        oldTransaction.type,
-        oldTransaction.amount,
-      );
-      const newModifier = getTransactionBalanceModifier(
-        normalizedTransaction.type,
-        normalizedTransaction.amount,
-      );
-
       db.withTransactionSync(() => {
-        if (!isConvertingFromAdjustment) {
-          if (
-            oldTransaction.type === 'transfer' &&
-            oldTransaction.toAccountId
-          ) {
-            db.runSync(
-              'UPDATE accounts SET currentBalance = currentBalance + ? WHERE id = ?',
-              [oldTransaction.amount ?? 0, oldTransaction.accountId ?? ''],
-            );
-            db.runSync(
-              'UPDATE accounts SET currentBalance = currentBalance - ? WHERE id = ?',
-              [oldTransaction.amount ?? 0, oldTransaction.toAccountId ?? ''],
-            );
-          } else {
-            db.runSync(
-              'UPDATE accounts SET currentBalance = currentBalance + ? WHERE id = ?',
-              [oldModifier ?? 0, oldTransaction.accountId ?? ''],
-            );
-          }
+        const oldTransaction = db.getFirstSync<Transaction>(
+          'SELECT id, type, amount, categoryId, accountId, budgetId, date, note, toAccountId, idempotencyKey FROM transactions WHERE id = ?',
+          [transaction.id],
+        );
+        if (!oldTransaction) {
+          console.error(
+            'editTransaction: Old transaction not found',
+            transaction.id,
+          );
+          return;
+        }
 
-          if (
-            normalizedTransaction.type === 'transfer' &&
-            normalizedTransaction.toAccountId
-          ) {
-            db.runSync(
-              'UPDATE accounts SET currentBalance = currentBalance - ? WHERE id = ?',
-              [
-                normalizedTransaction.amount ?? 0,
-                normalizedTransaction.accountId ?? '',
-              ],
+        const isConvertingFromAdjustment =
+          isAdjustmentTransaction(oldTransaction) &&
+          (transaction.type === 'income' || transaction.type === 'expense') &&
+          !isAdjustmentTransaction(transaction);
+
+        if (
+          isConvertingFromAdjustment &&
+          (transaction.type === 'income' || transaction.type === 'expense')
+        ) {
+          if (!canConvertAdjustmentTo(oldTransaction, transaction.type)) {
+            console.error(
+              'editTransaction: Invalid adjustment conversion direction',
+              oldTransaction.id,
             );
-            db.runSync(
-              'UPDATE accounts SET currentBalance = currentBalance + ? WHERE id = ?',
-              [
-                normalizedTransaction.amount ?? 0,
-                normalizedTransaction.toAccountId ?? '',
-              ],
-            );
-          } else {
-            db.runSync(
-              'UPDATE accounts SET currentBalance = currentBalance + ? WHERE id = ?',
-              [newModifier ?? 0, normalizedTransaction.accountId ?? ''],
-            );
+            return;
           }
         }
+
+        normalizedTransaction = isConvertingFromAdjustment
+          ? {
+              ...transaction,
+              accountId: oldTransaction.accountId,
+              amount: roundCurrency(Math.abs(oldTransaction.amount)),
+              note: sanitizeConvertedNote(transaction.note),
+              toAccountId: null,
+            }
+          : {
+              ...transaction,
+              amount: roundCurrency(transaction.amount),
+              categoryId: transaction.categoryId ?? null,
+              budgetId: transaction.budgetId ?? null,
+              note: transaction.note ?? null,
+              toAccountId:
+                transaction.type === 'transfer'
+                  ? (transaction.toAccountId ?? null)
+                  : null,
+            };
 
         db.runSync(
           'UPDATE transactions SET type = ?, amount = ?, categoryId = ?, accountId = ?, budgetId = ?, date = ?, note = ?, toAccountId = ? WHERE id = ?',
@@ -260,92 +303,39 @@ export const createTransactionsSlice: StateCreator<
             normalizedTransaction.id ?? '',
           ],
         );
+
+        updatedAccounts = recalculateAccountsInDb(db, [
+          oldTransaction.accountId,
+          oldTransaction.toAccountId,
+          normalizedTransaction.accountId,
+          normalizedTransaction.toAccountId,
+        ]);
       });
 
-      const prevAccounts = get().accounts;
-      const prevTransactions = get().transactions;
+      if (!normalizedTransaction) {
+        return;
+      }
 
-      get().loadData();
+      const savedTx: Transaction = normalizedTransaction;
+
+      ProductAnalyticsService.logTransactionUpdated(
+        savedTx.type || 'expense',
+      ).catch(() => {});
 
       set((state) => {
-        const baseAccounts =
-          state.accounts.length > 0 ? state.accounts : prevAccounts;
-        const baseTransactions =
-          state.transactions.length > 0 ? state.transactions : prevTransactions;
-
-        let updatedAccounts = baseAccounts;
-        if (!isConvertingFromAdjustment) {
-          const revertedAccounts = baseAccounts.map((acc) => {
-            if (
-              oldTransaction.type === 'transfer' &&
-              oldTransaction.toAccountId
-            ) {
-              if (acc.id === oldTransaction.accountId) {
-                return {
-                  ...acc,
-                  currentBalance: roundCurrency(
-                    acc.currentBalance + oldTransaction.amount,
-                  ),
-                };
-              }
-              if (acc.id === oldTransaction.toAccountId) {
-                return {
-                  ...acc,
-                  currentBalance: roundCurrency(
-                    acc.currentBalance - oldTransaction.amount,
-                  ),
-                };
-              }
-            } else if (acc.id === oldTransaction.accountId) {
-              return {
-                ...acc,
-                currentBalance: roundCurrency(acc.currentBalance + oldModifier),
-              };
-            }
-            return acc;
-          });
-
-          updatedAccounts = revertedAccounts.map((acc) => {
-            if (
-              normalizedTransaction.type === 'transfer' &&
-              normalizedTransaction.toAccountId
-            ) {
-              if (acc.id === normalizedTransaction.accountId) {
-                return {
-                  ...acc,
-                  currentBalance: roundCurrency(
-                    acc.currentBalance - normalizedTransaction.amount,
-                  ),
-                };
-              }
-              if (acc.id === normalizedTransaction.toAccountId) {
-                return {
-                  ...acc,
-                  currentBalance: roundCurrency(
-                    acc.currentBalance + normalizedTransaction.amount,
-                  ),
-                };
-              }
-            } else if (acc.id === normalizedTransaction.accountId) {
-              return {
-                ...acc,
-                currentBalance: roundCurrency(acc.currentBalance + newModifier),
-              };
-            }
-            return acc;
-          });
-        }
-
-        const updatedTransactions = baseTransactions
-          .map((t) =>
-            t.id === normalizedTransaction.id ? normalizedTransaction : t,
-          )
-          .sort(
-            (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
-          );
+        const existsInMemory = state.transactions.some(
+          (t) => t.id === savedTx.id,
+        );
+        const updatedTransactions = existsInMemory
+          ? sortTransactionsDesc(
+              state.transactions.map((t) =>
+                t.id === savedTx.id ? savedTx : t,
+              ),
+            )
+          : state.transactions;
 
         return {
-          accounts: updatedAccounts,
+          accounts: mergeUpdatedAccounts(state.accounts, updatedAccounts),
           transactions: updatedTransactions,
         };
       });
@@ -359,38 +349,75 @@ export const createTransactionsSlice: StateCreator<
 
   convertAdjustmentTransaction: (input) => {
     const db = getDb();
-    const existingTx = get().transactions.find((t) => t.id === input.id);
-    if (!existingTx) {
-      console.error(
-        'convertAdjustmentTransaction: Transaction not found',
-        input.id,
-      );
-      return null;
-    }
-
-    if (!isAdjustmentTransaction(existingTx)) {
-      console.error(
-        'convertAdjustmentTransaction: Transaction is not an adjustment',
-        input.id,
-      );
-      return null;
-    }
-
-    if (!canConvertAdjustmentTo(existingTx, input.targetType)) {
-      console.error(
-        'convertAdjustmentTransaction: Invalid conversion target type',
-        input.targetType,
-      );
-      return null;
-    }
-
-    const convertedTx = buildConvertedAdjustmentTransaction(existingTx, input);
-
-    ProductAnalyticsService.logTransactionUpdated(convertedTx.type).catch(
-      () => {},
-    );
+    let convertedTx: Transaction | null = null;
+    let updatedAccounts: Account[] = [];
 
     db.withTransactionSync(() => {
+      const existingTx = db.getFirstSync<Transaction>(
+        'SELECT id, type, amount, categoryId, accountId, budgetId, date, note, toAccountId, idempotencyKey FROM transactions WHERE id = ?',
+        [input.id],
+      );
+      if (!existingTx) {
+        console.error(
+          'convertAdjustmentTransaction: Transaction not found',
+          input.id,
+        );
+        return;
+      }
+
+      if (!isAdjustmentTransaction(existingTx)) {
+        console.error(
+          'convertAdjustmentTransaction: Transaction is not an adjustment',
+          input.id,
+        );
+        return;
+      }
+
+      const hasOverride =
+        input.amount !== undefined || input.accountId !== undefined;
+
+      if (
+        !hasOverride &&
+        !canConvertAdjustmentTo(existingTx, input.targetType)
+      ) {
+        console.error(
+          'convertAdjustmentTransaction: Invalid conversion target type',
+          input.targetType,
+        );
+        return;
+      }
+
+      if (hasOverride) {
+        const resolvedAmount = roundCurrency(
+          Math.abs(input.amount ?? getAdjustmentSignedAmount(existingTx)),
+        );
+        if (resolvedAmount <= 0) {
+          console.error(
+            'convertAdjustmentTransaction: Invalid conversion amount',
+            input.amount,
+          );
+          return;
+        }
+        const resolvedNote =
+          input.note !== undefined
+            ? sanitizeConvertedNote(input.note)
+            : sanitizeConvertedNote(existingTx.note);
+        convertedTx = {
+          id: existingTx.id,
+          type: input.targetType,
+          amount: resolvedAmount,
+          categoryId: input.categoryId ?? null,
+          accountId: input.accountId || existingTx.accountId,
+          budgetId:
+            input.targetType === 'expense' ? (input.budgetId ?? null) : null,
+          date: input.date || existingTx.date,
+          note: resolvedNote,
+          toAccountId: null,
+        };
+      } else {
+        convertedTx = buildConvertedAdjustmentTransaction(existingTx, input);
+      }
+
       db.runSync(
         'UPDATE transactions SET type = ?, amount = ?, categoryId = ?, accountId = ?, budgetId = ?, date = ?, note = ?, toAccountId = ? WHERE id = ?',
         [
@@ -405,86 +432,89 @@ export const createTransactionsSlice: StateCreator<
           convertedTx.id,
         ],
       );
+
+      updatedAccounts = recalculateAccountsInDb(db, [
+        existingTx.accountId,
+        convertedTx.accountId,
+      ]);
     });
 
-    set((state) => ({
-      transactions: state.transactions
-        .map((t) => (t.id === convertedTx.id ? convertedTx : t))
-        .sort(
-          (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
-        ),
-    }));
+    if (!convertedTx) {
+      return null;
+    }
 
-    get().refreshAnalytics();
-    return convertedTx;
-  },
+    const savedConvertedTx: Transaction = convertedTx;
 
-  deleteTransaction: (id, accountId, amount, type) => {
-    const db = getDb();
-    const oldTransaction = get().transactions.find((t) => t.id === id);
-    const effectiveType = oldTransaction?.type || type;
-    const effectiveAmount = oldTransaction?.amount ?? amount;
-    const amountModifier = -getTransactionBalanceModifier(
-      effectiveType,
-      effectiveAmount,
+    ProductAnalyticsService.logTransactionUpdated(savedConvertedTx.type).catch(
+      () => {},
     );
 
-    ProductAnalyticsService.logTransactionDeleted(
-      effectiveType || 'expense',
-    ).catch(() => {});
-
-    db.withTransactionSync(() => {
-      db.runSync('DELETE FROM transactions WHERE id = ?', [id ?? null]);
-
-      if (oldTransaction?.type === 'transfer' && oldTransaction.toAccountId) {
-        db.runSync(
-          'UPDATE accounts SET currentBalance = currentBalance + ? WHERE id = ?',
-          [effectiveAmount ?? 0, accountId ?? null],
-        );
-        db.runSync(
-          'UPDATE accounts SET currentBalance = currentBalance - ? WHERE id = ?',
-          [effectiveAmount ?? 0, oldTransaction.toAccountId ?? null],
-        );
-      } else {
-        db.runSync(
-          'UPDATE accounts SET currentBalance = currentBalance + ? WHERE id = ?',
-          [amountModifier ?? 0, accountId ?? null],
-        );
-      }
-    });
-
     set((state) => {
-      const updatedAccounts = state.accounts.map((acc) => {
-        if (oldTransaction?.type === 'transfer' && oldTransaction.toAccountId) {
-          if (acc.id === accountId) {
-            return {
-              ...acc,
-              currentBalance: roundCurrency(
-                acc.currentBalance + effectiveAmount,
-              ),
-            };
-          }
-          if (acc.id === oldTransaction.toAccountId) {
-            return {
-              ...acc,
-              currentBalance: roundCurrency(
-                acc.currentBalance - effectiveAmount,
-              ),
-            };
-          }
-        } else if (acc.id === accountId) {
-          return {
-            ...acc,
-            currentBalance: roundCurrency(acc.currentBalance + amountModifier),
-          };
-        }
-        return acc;
-      });
+      const existsInMemory = state.transactions.some(
+        (t) => t.id === savedConvertedTx.id,
+      );
       return {
-        transactions: state.transactions.filter((t) => t.id !== id),
-        accounts: updatedAccounts,
+        accounts: mergeUpdatedAccounts(state.accounts, updatedAccounts),
+        transactions: existsInMemory
+          ? sortTransactionsDesc(
+              state.transactions.map((t) =>
+                t.id === savedConvertedTx.id ? savedConvertedTx : t,
+              ),
+            )
+          : state.transactions,
       };
     });
+
+    get().refreshAnalytics();
+    return savedConvertedTx;
+  },
+
+  deleteTransaction: (id, _accountId, _amount, _type) => {
+    const db = getDb();
+    let deletedTx: Transaction | null = null;
+    let updatedAccounts: Account[] = [];
+
+    db.withTransactionSync(() => {
+      const existing = db.getFirstSync<Transaction>(
+        'SELECT id, type, amount, categoryId, accountId, budgetId, date, note, toAccountId, idempotencyKey FROM transactions WHERE id = ?',
+        [id],
+      );
+      if (!existing) {
+        return;
+      }
+
+      const result = db.runSync('DELETE FROM transactions WHERE id = ?', [
+        id ?? null,
+      ]);
+      if (
+        result &&
+        typeof result.changes === 'number' &&
+        result.changes === 0
+      ) {
+        return;
+      }
+
+      deletedTx = existing;
+      updatedAccounts = recalculateAccountsInDb(db, [
+        existing.accountId,
+        existing.toAccountId,
+      ]);
+    });
+
+    if (!deletedTx) {
+      return;
+    }
+
+    const removedTx: Transaction = deletedTx;
+
+    ProductAnalyticsService.logTransactionDeleted(
+      removedTx.type || 'expense',
+    ).catch(() => {});
+
+    set((state) => ({
+      transactions: state.transactions.filter((t) => t.id !== id),
+      accounts: mergeUpdatedAccounts(state.accounts, updatedAccounts),
+    }));
 
     get().refreshAnalytics();
   },

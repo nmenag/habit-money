@@ -3,6 +3,7 @@ import { FlashList } from '@shopify/flash-list';
 import { format, parseISO, subDays } from 'date-fns';
 import { enUS, es } from 'date-fns/locale';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { safePush } from '../../../utils/navigationUtils';
 import React, { useCallback, useMemo } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Card, IconButton, Text, useTheme } from 'react-native-paper';
@@ -184,7 +185,7 @@ export const AccountDetailScreen = () => {
 
   const handleEditAccount = useCallback(() => {
     if (!account) return;
-    router.push({
+    safePush({
       pathname: '/add-account',
       params: { account: JSON.stringify(account) },
     });
@@ -192,14 +193,14 @@ export const AccountDetailScreen = () => {
 
   const handleAddTransaction = useCallback(() => {
     if (!account) return;
-    router.push({
+    safePush({
       pathname: '/add-transaction',
       params: { accountId: account.id },
     });
   }, [account]);
 
   const handleTransactionPress = useCallback((tx: Transaction) => {
-    router.push({
+    safePush({
       pathname: '/add-transaction',
       params: {
         transaction: JSON.stringify(tx),

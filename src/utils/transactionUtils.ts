@@ -12,6 +12,8 @@ export interface ConvertAdjustmentInput {
   date?: string;
   note?: string | null;
   budgetId?: string | null;
+  amount?: number;
+  accountId?: string;
 }
 
 export const roundCurrency = (value: number): number => {

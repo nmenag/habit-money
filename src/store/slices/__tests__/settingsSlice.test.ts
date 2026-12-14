@@ -91,6 +91,7 @@ describe('settingsSlice', () => {
         }
       }),
       execSync: jest.fn(),
+      withTransactionSync: jest.fn((cb: () => void) => cb()),
     };
     (getDb as jest.Mock).mockReturnValue(mockDb);
 

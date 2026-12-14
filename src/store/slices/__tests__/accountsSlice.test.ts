@@ -24,8 +24,8 @@ describe('accountsSlice', () => {
   beforeEach(() => {
     mockDb = {
       getFirstSync: jest.fn(),
-      runSync: jest.fn(),
-      withTransactionSync: jest.fn((cb) => cb()),
+      runSync: jest.fn().mockReturnValue({ changes: 1 }),
+      withTransactionSync: jest.fn((cb: () => void) => cb()),
     };
     (getDb as jest.Mock).mockReturnValue(mockDb);
 
@@ -57,7 +57,7 @@ describe('accountsSlice', () => {
         'bank',
       );
       expect(mockDb.runSync).toHaveBeenCalledWith(
-        expect.stringContaining('INSERT INTO accounts'),
+        expect.stringContaining('INSERT OR IGNORE INTO accounts'),
         ['acc1', 'Main Bank', 'bank', 1000, 1000, '#2196f3', 'USD', 1],
       );
 
@@ -78,7 +78,7 @@ describe('accountsSlice', () => {
       store.getState().addAccount(newAccount);
 
       expect(mockDb.runSync).toHaveBeenCalledWith(
-        expect.stringContaining('INSERT INTO accounts'),
+        expect.stringContaining('INSERT OR IGNORE INTO accounts'),
         ['acc2', 'Savings', null, 0, 0, null, 'COP', 6],
       );
       expect(store.getState().accounts).toHaveLength(2);

@@ -1,5 +1,5 @@
 import * as Localization from 'expo-localization';
-import { router } from 'expo-router';
+import { safePush } from '../../../utils/navigationUtils';
 import React from 'react';
 import {
   Alert,
@@ -325,7 +325,7 @@ export const SettingsScreen = () => {
                     activeOpacity={0.7}
                     style={styles.rowItem}
                     onPress={() => {
-                      router.push(item.screen as any);
+                      safePush(item.screen as any);
                     }}
                   >
                     <View
@@ -753,7 +753,7 @@ export const SettingsScreen = () => {
               activeOpacity={0.7}
               style={styles.rowItem}
               onPress={() => {
-                router.push('/export-data' as any);
+                safePush('/export-data' as any);
               }}
             >
               <View
@@ -1119,7 +1119,7 @@ export const SettingsScreen = () => {
               activeOpacity={0.7}
               style={styles.rowItem}
               onPress={() => {
-                router.push('/about');
+                safePush('/about');
               }}
             >
               <View
@@ -1157,7 +1157,7 @@ export const SettingsScreen = () => {
               activeOpacity={0.7}
               style={styles.rowItem}
               onPress={() => {
-                router.push('/privacy-policy');
+                safePush('/privacy-policy');
               }}
             >
               <View

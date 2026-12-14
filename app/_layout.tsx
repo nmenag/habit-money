@@ -109,6 +109,8 @@ export default function RootLayout() {
       });
     }
 
+    let isMounted = true;
+
     const setup = async () => {
       try {
         initDb();
@@ -118,11 +120,14 @@ export default function RootLayout() {
           AppLockService.checkHardwareSupport(),
         ]);
 
+        if (!isMounted) return;
+
         setAppLockEnabled(lockEnabled);
         setIsEnrolled(support.isEnrolled);
 
         if (lockEnabled) {
           const result = await AppLockService.authenticate();
+          if (!isMounted) return;
           setIsLocked(!result.success);
         }
 
@@ -146,6 +151,10 @@ export default function RootLayout() {
       }
     };
     setup();
+
+    return () => {
+      isMounted = false;
+    };
   }, [setAppLockEnabled]);
 
   useEffect(() => {
