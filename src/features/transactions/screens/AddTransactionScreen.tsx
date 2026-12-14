@@ -36,6 +36,7 @@ import {
 import { getLocalISOString } from '../../../utils/dateUtils';
 import { formatNumber } from '../../../utils/formatters';
 import { getValidCategoryIcon } from '../../../constants';
+import { AppTheme } from '../../../theme/theme';
 import { getMonthRange, isInRange } from '../../../utils/dateFilters';
 import {
   calculateAdjustmentDifference,
@@ -87,7 +88,7 @@ interface CustomSegmentedControlProps {
 const CustomSegmentedControl: React.FC<CustomSegmentedControlProps> =
   React.memo(({ type, setType, categories, setSelectedCategory }) => {
     const { width } = useWindowDimensions();
-    const theme = useTheme();
+    const theme = useTheme<AppTheme>();
     const { t } = useTranslation();
 
     const containerWidth = Math.min(width, 600);
@@ -97,22 +98,22 @@ const CustomSegmentedControl: React.FC<CustomSegmentedControlProps> =
       switch (type) {
         case 'expense':
           return {
-            bg: theme.dark ? '#3A1E1E' : '#FEE2E2',
+            bg: theme.colors.expenseContainer,
             text: theme.colors.error,
           };
         case 'income':
           return {
-            bg: theme.dark ? '#1A3324' : '#DCFCE7',
-            text: (theme.colors as any).income || '#15803D',
+            bg: theme.colors.incomeContainer,
+            text: theme.colors.income,
           };
         case 'transfer':
           return {
-            bg: theme.dark ? '#1E293B' : '#E0F2FE',
+            bg: theme.colors.transferContainer,
             text: theme.colors.primary,
           };
         default:
           return {
-            bg: theme.dark ? '#1E293B' : '#F1F5F9',
+            bg: theme.colors.surfaceSubtle,
             text: theme.colors.onSurface,
           };
       }
@@ -279,7 +280,7 @@ export const AddTransactionScreen = () => {
   const cycleStartDay = useStore((state) => state.cycleStartDay);
 
   const { t, language, translateName } = useTranslation();
-  const theme = useTheme();
+  const theme = useTheme<AppTheme>();
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
 
@@ -469,43 +470,43 @@ export const AddTransactionScreen = () => {
     switch (type) {
       case 'expense':
         return {
-          bg: theme.dark ? '#2A1818' : '#FFF5F5',
-          border: theme.dark ? '#5E2727' : '#FEE2E2',
-          badgeBg: theme.dark ? '#3A1E1E' : '#FEE2E2',
+          bg: theme.colors.expenseSurface,
+          border: theme.colors.expenseBorder,
+          badgeBg: theme.colors.expenseContainer,
           text: theme.colors.error,
           badgeText: theme.colors.error,
         };
       case 'income':
         return {
-          bg: theme.dark ? '#0E1F15' : '#F0FDF4',
-          border: theme.dark ? '#1E462E' : '#DCFCE7',
-          badgeBg: theme.dark ? '#1A3324' : '#DCFCE7',
-          text: (theme.colors as any).income || '#15803D',
-          badgeText: (theme.colors as any).income || '#15803D',
+          bg: theme.colors.incomeSurface,
+          border: theme.colors.incomeBorder,
+          badgeBg: theme.colors.incomeContainer,
+          text: theme.colors.income,
+          badgeText: theme.colors.income,
         };
       case 'transfer':
         return {
-          bg: theme.dark ? '#0F1E2E' : '#F0F9FF',
-          border: theme.dark ? '#1E3A5F' : '#E0F2FE',
-          badgeBg: theme.dark ? '#1E293B' : '#E0F2FE',
+          bg: theme.colors.transferSurface,
+          border: theme.colors.transferBorder,
+          badgeBg: theme.colors.transferContainer,
           text: theme.colors.primary,
           badgeText: theme.colors.primary,
         };
       case 'adjustment':
         return adjustmentSign === 'negative'
           ? {
-              bg: theme.dark ? '#2A1818' : '#FFF5F5',
-              border: theme.dark ? '#5E2727' : '#FEE2E2',
-              badgeBg: theme.dark ? '#3A1E1E' : '#FEE2E2',
+              bg: theme.colors.expenseSurface,
+              border: theme.colors.expenseBorder,
+              badgeBg: theme.colors.expenseContainer,
               text: theme.colors.error,
               badgeText: theme.colors.error,
             }
           : {
-              bg: theme.dark ? '#0E1F15' : '#F0FDF4',
-              border: theme.dark ? '#1E462E' : '#DCFCE7',
-              badgeBg: theme.dark ? '#1A3324' : '#DCFCE7',
-              text: (theme.colors as any).income || '#15803D',
-              badgeText: (theme.colors as any).income || '#15803D',
+              bg: theme.colors.incomeSurface,
+              border: theme.colors.incomeBorder,
+              badgeBg: theme.colors.incomeContainer,
+              text: theme.colors.income,
+              badgeText: theme.colors.income,
             };
     }
   }, [type, adjustmentSign, theme]);
@@ -1095,9 +1096,7 @@ export const AddTransactionScreen = () => {
                         : theme.colors.outlineVariant,
                     backgroundColor:
                       type === 'adjustment'
-                        ? theme.dark
-                          ? '#1A3324'
-                          : '#DCFCE7'
+                        ? theme.colors.incomeContainer
                         : theme.colors.elevation.level1,
                   },
                 ]}
@@ -1114,7 +1113,7 @@ export const AddTransactionScreen = () => {
                     fontWeight: '600',
                     color:
                       type === 'adjustment'
-                        ? (theme.colors as any).income || theme.colors.primary
+                        ? theme.colors.income
                         : theme.colors.onSurface,
                   }}
                 >
@@ -1136,9 +1135,7 @@ export const AddTransactionScreen = () => {
                         : theme.colors.outlineVariant,
                     backgroundColor:
                       type === 'expense'
-                        ? theme.dark
-                          ? '#3A1E1E'
-                          : '#FEE2E2'
+                        ? theme.colors.expenseContainer
                         : theme.colors.elevation.level1,
                   },
                 ]}
@@ -1177,13 +1174,11 @@ export const AddTransactionScreen = () => {
                     opacity: canConvertToIncome ? 1 : 0.4,
                     borderColor:
                       type === 'income'
-                        ? (theme.colors as any).income || '#16A34A'
+                        ? theme.colors.income
                         : theme.colors.outlineVariant,
                     backgroundColor:
                       type === 'income'
-                        ? theme.dark
-                          ? '#1A3324'
-                          : '#DCFCE7'
+                        ? theme.colors.incomeContainer
                         : theme.colors.elevation.level1,
                   },
                 ]}
@@ -1204,7 +1199,7 @@ export const AddTransactionScreen = () => {
                     fontWeight: '600',
                     color:
                       type === 'income'
-                        ? (theme.colors as any).income || '#16A34A'
+                        ? theme.colors.income
                         : theme.colors.onSurface,
                   }}
                 >

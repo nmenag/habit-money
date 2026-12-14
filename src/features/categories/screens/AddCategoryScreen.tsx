@@ -1,8 +1,10 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useHeaderHeight } from '@react-navigation/elements';
 import { router, useLocalSearchParams, Stack } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -55,6 +57,7 @@ export const AddCategoryScreen = () => {
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
 
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -125,8 +128,10 @@ export const AddCategoryScreen = () => {
   };
 
   return (
-    <View
+    <KeyboardAvoidingView
+      behavior="padding"
       style={[styles.container, { backgroundColor: theme.colors.background }]}
+      keyboardVerticalOffset={headerHeight}
     >
       <Stack.Screen
         options={{
@@ -138,6 +143,8 @@ export const AddCategoryScreen = () => {
                 style={{ padding: 8, marginRight: -8 }}
                 activeOpacity={0.7}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel={t('categoryOptions')}
               >
                 <Ionicons
                   name="ellipsis-horizontal"
@@ -337,7 +344,7 @@ export const AddCategoryScreen = () => {
           </TouchableOpacity>
         </View>
       </BottomSheet>
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 

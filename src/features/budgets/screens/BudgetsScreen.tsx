@@ -8,7 +8,7 @@ import DraggableFlatList, {
 import { Card, FAB, ProgressBar, Text, useTheme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 
 import { BannerAdComponent } from '../../../shared/components/BannerAdComponent';
 import { Budget, useStore, useTranslation } from '../../../store/useStore';
@@ -30,6 +30,7 @@ export const BudgetsScreen = () => {
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
 
   const cycleStartDay = useStore((s) => s.cycleStartDay);
   const currentMonthRange = useMemo(
@@ -271,7 +272,7 @@ export const BudgetsScreen = () => {
 
     return (
       <Animated.View
-        entering={FadeIn.duration(400)}
+        entering={reducedMotion ? undefined : FadeIn.duration(400)}
         style={styles.dashboardHeader}
       >
         <Card style={styles.statCard} mode="contained">
@@ -422,6 +423,7 @@ export const BudgetsScreen = () => {
     totalSpent,
     totalBudgeted,
     formattedDateRange,
+    reducedMotion,
     allWithinLimit,
     averageProgress,
     smartRecommendation,
@@ -473,7 +475,10 @@ export const BudgetsScreen = () => {
         ]}
         ListHeaderComponent={HeaderComponent}
         ListEmptyComponent={
-          <Animated.View entering={FadeIn.duration(400)} style={styles.empty}>
+          <Animated.View
+            entering={reducedMotion ? undefined : FadeIn.duration(400)}
+            style={styles.empty}
+          >
             <View
               style={[
                 styles.emptyIconCircle,

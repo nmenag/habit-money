@@ -7,7 +7,11 @@ import DraggableFlatList, {
   ScaleDecorator,
 } from 'react-native-draggable-flatlist';
 import { Card, FAB, Text, useTheme } from 'react-native-paper';
-import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
+import Animated, {
+  FadeIn,
+  FadeInUp,
+  useReducedMotion,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AccountCard } from '../components/AccountCard';
@@ -28,6 +32,7 @@ export const AccountsScreen = () => {
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
 
   const totalBalance = useMemo(() => {
     return accounts.reduce((acc, a) => acc + (a.currentBalance || 0), 0);
@@ -135,7 +140,9 @@ export const AccountsScreen = () => {
 
     return (
       <View>
-        <Animated.View entering={FadeInUp.duration(300)}>
+        <Animated.View
+          entering={reducedMotion ? undefined : FadeInUp.duration(300)}
+        >
           <Card
             style={[
               styles.totalCard,
@@ -195,7 +202,11 @@ export const AccountsScreen = () => {
         </Animated.View>
 
         {aiInsight && (
-          <Animated.View entering={FadeInUp.delay(150).duration(300)}>
+          <Animated.View
+            entering={
+              reducedMotion ? undefined : FadeInUp.delay(150).duration(300)
+            }
+          >
             <View
               style={[
                 styles.recommendationBox,
@@ -246,6 +257,7 @@ export const AccountsScreen = () => {
     monthlyIncome,
     totalBalance,
     aiInsight,
+    reducedMotion,
     theme,
     t,
     formatCurrency,
@@ -294,7 +306,10 @@ export const AccountsScreen = () => {
         ListHeaderComponent={HeaderComponent}
         renderItem={renderItem}
         ListEmptyComponent={
-          <Animated.View entering={FadeIn.duration(400)} style={styles.empty}>
+          <Animated.View
+            entering={reducedMotion ? undefined : FadeIn.duration(400)}
+            style={styles.empty}
+          >
             <View
               style={[
                 styles.emptyIconCircle,

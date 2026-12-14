@@ -1,8 +1,10 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useHeaderHeight } from '@react-navigation/elements';
 import { router, useLocalSearchParams, Stack } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -55,6 +57,7 @@ export const AddBudgetScreen = () => {
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [displayAmount, setDisplayAmount] = useState(
@@ -157,8 +160,10 @@ export const AddBudgetScreen = () => {
   };
 
   return (
-    <View
+    <KeyboardAvoidingView
+      behavior="padding"
       style={[styles.container, { backgroundColor: theme.colors.background }]}
+      keyboardVerticalOffset={headerHeight}
     >
       <Stack.Screen
         options={{
@@ -170,6 +175,8 @@ export const AddBudgetScreen = () => {
                 style={{ padding: 8, marginRight: -8 }}
                 activeOpacity={0.7}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel={t('budgetOptions')}
               >
                 <Ionicons
                   name="ellipsis-horizontal"
@@ -557,7 +564,7 @@ export const AddBudgetScreen = () => {
           </TouchableOpacity>
         </View>
       </BottomSheet>
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 

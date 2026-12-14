@@ -133,7 +133,7 @@ export const ExpenseFormFields = React.memo(
               style={[
                 styles.chevronCircle,
                 {
-                  backgroundColor: theme.dark ? '#1A2421' : '#F0F4F2',
+                  backgroundColor: theme.colors.surfaceSubtle,
                   borderColor: theme.colors.outlineVariant,
                 },
               ]}
@@ -224,7 +224,7 @@ export const ExpenseFormFields = React.memo(
             style={[
               styles.chevronCircle,
               {
-                backgroundColor: theme.dark ? '#1A2421' : '#F0F4F2',
+                backgroundColor: theme.colors.surfaceSubtle,
                 borderColor: theme.colors.outlineVariant,
               },
             ]}
@@ -340,7 +340,7 @@ export const ExpenseFormFields = React.memo(
                     style={[
                       styles.chevronCircle,
                       {
-                        backgroundColor: theme.dark ? '#1A2421' : '#F0F4F2',
+                        backgroundColor: theme.colors.surfaceSubtle,
                         borderColor: theme.colors.outlineVariant,
                       },
                     ]}

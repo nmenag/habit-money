@@ -13,7 +13,7 @@ import {
   Text,
   useTheme,
 } from 'react-native-paper';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FilterBar } from '../components/FilterBar';
 import { TransactionItem } from '../components/TransactionItem';
@@ -54,6 +54,7 @@ export const TransactionsScreen = () => {
   const styles = defaultStyles(theme);
   const selectedRange = useFilterStore((s) => s.selectedRange);
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
 
   React.useEffect(() => {
     loadFullData();
@@ -243,7 +244,9 @@ export const TransactionsScreen = () => {
       style={[styles.container, { backgroundColor: theme.colors.background }]}
     >
       <FilterBar />
-      <Animated.View entering={FadeIn.duration(240)}>
+      <Animated.View
+        entering={reducedMotion ? undefined : FadeIn.duration(240)}
+      >
         <View
           style={[styles.searchRow, { backgroundColor: theme.colors.surface }]}
         >
@@ -333,7 +336,7 @@ export const TransactionsScreen = () => {
         </View>
         {isFilteredByAccountOrCategory && (
           <Animated.View
-            entering={FadeIn.duration(200)}
+            entering={reducedMotion ? undefined : FadeIn.duration(200)}
             style={[
               styles.totalsBanner,
               {

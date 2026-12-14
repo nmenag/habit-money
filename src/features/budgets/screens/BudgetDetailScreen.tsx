@@ -12,7 +12,11 @@ import {
   useTheme,
 } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
+import Animated, {
+  FadeIn,
+  FadeInUp,
+  useReducedMotion,
+} from 'react-native-reanimated';
 
 import { BannerAdComponent } from '../../../shared/components/BannerAdComponent';
 import { TransactionItem } from '../../transactions/components/TransactionItem';
@@ -33,6 +37,7 @@ export const BudgetDetailScreen = () => {
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
 
   const budget = budgets.find((b) => b.id === budgetId);
 
@@ -140,7 +145,9 @@ export const BudgetDetailScreen = () => {
           paddingBottom: insets.bottom + 200,
         }}
       >
-        <Animated.View entering={FadeIn.duration(300)}>
+        <Animated.View
+          entering={reducedMotion ? undefined : FadeIn.duration(300)}
+        >
           <Card
             style={[
               styles.creditCard,
@@ -281,7 +288,11 @@ export const BudgetDetailScreen = () => {
           </Card>
         </Animated.View>
 
-        <Animated.View entering={FadeInUp.delay(100).duration(300)}>
+        <Animated.View
+          entering={
+            reducedMotion ? undefined : FadeInUp.delay(100).duration(300)
+          }
+        >
           <View
             style={[
               styles.insightCapsule,
@@ -332,7 +343,9 @@ export const BudgetDetailScreen = () => {
         </Animated.View>
 
         <Animated.View
-          entering={FadeInUp.delay(200).duration(300)}
+          entering={
+            reducedMotion ? undefined : FadeInUp.delay(200).duration(300)
+          }
           style={styles.transactionsSection}
         >
           <Text

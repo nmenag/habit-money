@@ -25,7 +25,7 @@ import {
   Text,
   useTheme,
 } from 'react-native-paper';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getValidCategoryIcon } from '../../../constants';
 import { useStore, useTranslation } from '../../../store/useStore';
@@ -83,6 +83,7 @@ export const DashboardScreen = React.memo(() => {
 
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const reducedMotion = useReducedMotion();
 
   React.useEffect(() => {
     if (!dashboardReport) {
@@ -236,7 +237,7 @@ export const DashboardScreen = React.memo(() => {
 
   // Unified Financial Health Hero (Layout & Visual Anchor)
   const heroSection = (
-    <Animated.View entering={FadeIn.duration(180)}>
+    <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(180)}>
       <Card
         style={[
           styles.heroCard,
@@ -453,7 +454,7 @@ export const DashboardScreen = React.memo(() => {
 
   // Accounts Section with Modern Typographic Density
   const accountsSection = (
-    <Animated.View entering={FadeIn.duration(180)}>
+    <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(180)}>
       <Card style={styles.sectionCard} mode="contained">
         <Card.Content>
           <View style={styles.sectionHeader}>
@@ -564,7 +565,7 @@ export const DashboardScreen = React.memo(() => {
 
   // Budget & Spending Health Section
   const spendingHealthSection = (
-    <Animated.View entering={FadeIn.duration(180)}>
+    <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(180)}>
       <Card style={styles.sectionCard} mode="contained">
         <Card.Content>
           <View style={styles.sectionHeader}>
@@ -764,7 +765,7 @@ export const DashboardScreen = React.memo(() => {
 
   // Financial Insight Section
   const insightSection = (
-    <Animated.View entering={FadeIn.duration(180)}>
+    <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(180)}>
       <Card
         style={[
           styles.sectionCard,
@@ -811,7 +812,7 @@ export const DashboardScreen = React.memo(() => {
 
   // Recent Transactions Section
   const recentTransactionsSection = (
-    <Animated.View entering={FadeIn.duration(180)}>
+    <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(180)}>
       <Card style={styles.sectionCard} mode="contained">
         <Card.Content>
           <View style={[styles.sectionHeader, { marginBottom: 8 }]}>
@@ -844,9 +845,7 @@ export const DashboardScreen = React.memo(() => {
               const displayAmount = Math.abs(tr.amount);
               const accentColor =
                 tr.type === 'transfer'
-                  ? theme.dark
-                    ? '#60A5FA'
-                    : '#3B82F6'
+                  ? theme.colors.transfer
                   : isAdjustment
                     ? theme.colors.onSurfaceVariant
                     : cat?.color ||
@@ -877,19 +876,19 @@ export const DashboardScreen = React.memo(() => {
                           accentColor,
                           0.09,
                           tr.type === 'transfer'
-                            ? '#3B82F6'
+                            ? theme.colors.transfer
                             : isAdjustment
-                              ? '#64748B'
-                              : '#22C55E',
+                              ? theme.colors.onSurfaceVariant
+                              : theme.colors.primary,
                         ),
                         borderColor: addAlpha(
                           accentColor,
                           0.18,
                           tr.type === 'transfer'
-                            ? '#3B82F6'
+                            ? theme.colors.transfer
                             : isAdjustment
-                              ? '#64748B'
-                              : '#22C55E',
+                              ? theme.colors.onSurfaceVariant
+                              : theme.colors.primary,
                         ),
                         borderWidth: 1,
                       }}

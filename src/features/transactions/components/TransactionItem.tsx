@@ -96,7 +96,7 @@ export const TransactionItem: React.FC<Props> = memo(
     const LeftContent = useCallback(
       (props: any) => {
         if (isTransfer) {
-          const accentColor = theme.dark ? '#60A5FA' : '#3B82F6';
+          const accentColor = theme.colors.transfer;
           return (
             <Avatar.Icon
               {...props}
@@ -105,8 +105,16 @@ export const TransactionItem: React.FC<Props> = memo(
               style={[
                 styles.avatar,
                 {
-                  backgroundColor: addAlpha(accentColor, 0.08, '#3B82F6'),
-                  borderColor: addAlpha(accentColor, 0.17, '#3B82F6'),
+                  backgroundColor: addAlpha(
+                    accentColor,
+                    0.08,
+                    theme.colors.transfer,
+                  ),
+                  borderColor: addAlpha(
+                    accentColor,
+                    0.17,
+                    theme.colors.transfer,
+                  ),
                   borderWidth: 1,
                 },
               ]}
@@ -125,8 +133,16 @@ export const TransactionItem: React.FC<Props> = memo(
               style={[
                 styles.avatar,
                 {
-                  backgroundColor: addAlpha(accentColor, 0.08, '#64748B'),
-                  borderColor: addAlpha(accentColor, 0.17, '#64748B'),
+                  backgroundColor: addAlpha(
+                    accentColor,
+                    0.08,
+                    theme.colors.onSurfaceVariant,
+                  ),
+                  borderColor: addAlpha(
+                    accentColor,
+                    0.17,
+                    theme.colors.onSurfaceVariant,
+                  ),
                   borderWidth: 1,
                 },
               ]}
@@ -147,8 +163,12 @@ export const TransactionItem: React.FC<Props> = memo(
             style={[
               styles.avatar,
               {
-                backgroundColor: addAlpha(accentColor, 0.08, '#22C55E'),
-                borderColor: addAlpha(accentColor, 0.17, '#22C55E'),
+                backgroundColor: addAlpha(
+                  accentColor,
+                  0.08,
+                  theme.colors.primary,
+                ),
+                borderColor: addAlpha(accentColor, 0.17, theme.colors.primary),
                 borderWidth: 1,
               },
             ]}
