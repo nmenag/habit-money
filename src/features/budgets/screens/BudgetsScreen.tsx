@@ -21,13 +21,11 @@ import { format } from 'date-fns';
 import { enUS, es } from 'date-fns/locale';
 
 export const BudgetsScreen = () => {
-  const {
-    budgets,
-    transactions,
-    formatCurrency,
-    categories,
-    updateBudgetsOrder,
-  } = useStore();
+  const budgets = useStore((state) => state.budgets);
+  const transactions = useStore((state) => state.transactions);
+  const formatCurrency = useStore((state) => state.formatCurrency);
+  const categories = useStore((state) => state.categories);
+  const updateBudgetsOrder = useStore((state) => state.updateBudgetsOrder);
   const { t, translateName, language } = useTranslation();
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);

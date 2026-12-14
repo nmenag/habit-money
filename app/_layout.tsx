@@ -58,7 +58,9 @@ const CombinedDarkTheme = {
 
 export default function RootLayout() {
   const [dbInitialized, setDbInitialized] = useState(false);
-  const { loadData, isLoaded, setAppLockEnabled } = useStore();
+  const loadData = useStore((state) => state.loadData);
+  const isLoaded = useStore((state) => state.isLoaded);
+  const setAppLockEnabled = useStore((state) => state.setAppLockEnabled);
   const appLockEnabled = useStore((state) => state.appLockEnabled);
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
@@ -99,11 +101,6 @@ export default function RootLayout() {
     const setup = async () => {
       try {
         initDb();
-        await ProductAnalyticsService.init();
-        await mobileAds().initialize();
-        interstitialManager.init();
-        await NotificationService.setupChannel();
-        await ReviewManager.recordAppOpen();
 
         const [lockEnabled, support] = await Promise.all([
           AppLockService.getAppLockEnabled(),
@@ -119,8 +116,19 @@ export default function RootLayout() {
         }
 
         setDbInitialized(true);
+
+        void Promise.allSettled([
+          ProductAnalyticsService.init(),
+          mobileAds()
+            .initialize()
+            .then(() => {
+              interstitialManager.init();
+            }),
+          NotificationService.setupChannel(),
+          ReviewManager.recordAppOpen(),
+        ]);
       } catch (e) {
-        console.error('Failed to initialize local DB or Ads', e);
+        console.error('Failed to initialize local DB or AppLock', e);
         if (e instanceof Error) {
           ProductAnalyticsService.recordError(e, 'InitializationError');
         }

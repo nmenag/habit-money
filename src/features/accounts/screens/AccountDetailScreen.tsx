@@ -36,13 +36,11 @@ import {
 export const AccountDetailScreen = () => {
   const params = useLocalSearchParams<{ accountId: string }>();
   const { accountId } = params;
-  const {
-    accounts,
-    transactions,
-    categories,
-    formatCurrency,
-    adjustAccountBalance,
-  } = useStore();
+  const accounts = useStore((state) => state.accounts);
+  const transactions = useStore((state) => state.transactions);
+  const categories = useStore((state) => state.categories);
+  const formatCurrency = useStore((state) => state.formatCurrency);
+  const adjustAccountBalance = useStore((state) => state.adjustAccountBalance);
   const { t, translateName, language } = useTranslation();
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);

@@ -19,6 +19,7 @@ import {
   TextInput as RNTextInput,
   Keyboard,
 } from 'react-native';
+import { useHeaderHeight } from '@react-navigation/elements';
 import { Text, useTheme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
@@ -263,23 +264,24 @@ export const AddTransactionScreen = () => {
 
   const isEditing = params.isEditing === 'true';
 
-  const {
-    accounts,
-    categories,
-    budgets,
-    transactions,
-    addTransaction,
-    editTransaction,
-    convertAdjustmentTransaction,
-    deleteTransaction,
-    formatCurrency,
-    currency,
-    cycleStartDay,
-  } = useStore();
+  const accounts = useStore((state) => state.accounts);
+  const categories = useStore((state) => state.categories);
+  const budgets = useStore((state) => state.budgets);
+  const transactions = useStore((state) => state.transactions);
+  const addTransaction = useStore((state) => state.addTransaction);
+  const editTransaction = useStore((state) => state.editTransaction);
+  const convertAdjustmentTransaction = useStore(
+    (state) => state.convertAdjustmentTransaction,
+  );
+  const deleteTransaction = useStore((state) => state.deleteTransaction);
+  const formatCurrency = useStore((state) => state.formatCurrency);
+  const currency = useStore((state) => state.currency);
+  const cycleStartDay = useStore((state) => state.cycleStartDay);
 
   const { t, language, translateName } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
 
   const isOriginalAdjustment = useMemo(
     () =>
@@ -979,9 +981,9 @@ export const AddTransactionScreen = () => {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior="padding"
       style={[styles.container, { backgroundColor: theme.colors.background }]}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 80}
+      keyboardVerticalOffset={headerHeight}
     >
       <Stack.Screen
         options={{

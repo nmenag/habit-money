@@ -43,24 +43,24 @@ const addAlpha = (color: string, opacity: number) => {
 };
 
 export const SettingsScreen = () => {
-  const {
-    setLanguage,
-    setThemePreference,
-    themePreference,
-    loadData,
-    checkAndShowAd,
-    notificationsEnabled,
-    notificationTime,
-    setNotificationsEnabled,
-    setNotificationTime,
-    currency,
-    setCurrency,
-    cycleStartDay,
-    setCycleStartDay,
-    resetData,
-    appLockEnabled,
-    setAppLockEnabled,
-  } = useStore();
+  const setLanguage = useStore((state) => state.setLanguage);
+  const setThemePreference = useStore((state) => state.setThemePreference);
+  const themePreference = useStore((state) => state.themePreference);
+  const loadData = useStore((state) => state.loadData);
+  const checkAndShowAd = useStore((state) => state.checkAndShowAd);
+  const notificationsEnabled = useStore((state) => state.notificationsEnabled);
+  const notificationTime = useStore((state) => state.notificationTime);
+  const setNotificationsEnabled = useStore(
+    (state) => state.setNotificationsEnabled,
+  );
+  const setNotificationTime = useStore((state) => state.setNotificationTime);
+  const currency = useStore((state) => state.currency);
+  const setCurrency = useStore((state) => state.setCurrency);
+  const cycleStartDay = useStore((state) => state.cycleStartDay);
+  const setCycleStartDay = useStore((state) => state.setCycleStartDay);
+  const resetData = useStore((state) => state.resetData);
+  const appLockEnabled = useStore((state) => state.appLockEnabled);
+  const setAppLockEnabled = useStore((state) => state.setAppLockEnabled);
 
   const { t, language } = useTranslation();
   const theme = useTheme<AppTheme>();

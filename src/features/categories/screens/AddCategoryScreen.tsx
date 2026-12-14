@@ -47,8 +47,10 @@ export const AddCategoryScreen = () => {
 
   const isEditing = !!editingCategory;
 
-  const { addCategory, editCategory, deleteCategory, transactions } =
-    useStore();
+  const addCategory = useStore((state) => state.addCategory);
+  const editCategory = useStore((state) => state.editCategory);
+  const deleteCategory = useStore((state) => state.deleteCategory);
+  const transactions = useStore((state) => state.transactions);
   const { t, translateName } = useTranslation();
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);

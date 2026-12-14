@@ -27,7 +27,10 @@ import { AppTheme } from '../../../theme/theme';
 import { fontScale } from '../../../utils/responsive';
 
 export const CategoriesScreen = () => {
-  const { categories, updateCategoriesOrder } = useStore();
+  const categories = useStore((state) => state.categories);
+  const updateCategoriesOrder = useStore(
+    (state) => state.updateCategoriesOrder,
+  );
   const { t, translateName } = useTranslation();
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);
