@@ -164,9 +164,6 @@ export const es = {
   editAdjustment: 'Editar Ajuste',
   positiveAdjustment: 'Ajuste Positivo',
   negativeAdjustment: 'Ajuste Negativo',
-  noBalanceChangeError: 'El nuevo saldo debe ser diferente al saldo actual.',
-  reconcileBalanceDesc:
-    'Ingresa el monto real que tienes actualmente en esta cuenta.',
   convertToExpense: 'Convertir a Gasto',
   convertToIncome: 'Convertir a Ingreso',
   keepAsAdjustment: 'Mantener como Ajuste',
@@ -478,6 +475,7 @@ export const es = {
   inflowMonth: 'Ingresos (Mes)',
   outflowMonth: 'Egresos (Mes)',
   sevenDayOutflowVelocity: 'Velocidad de Egreso (7 Días)',
+  maxLabel: 'Máx',
   addTransactionLabel: 'Añadir Transacción',
   cannotDeleteLastAccount: 'Debes mantener al menos una cuenta.',
   savingsCapital: 'Capital Ahorrado',
