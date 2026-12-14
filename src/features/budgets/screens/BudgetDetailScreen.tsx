@@ -25,7 +25,10 @@ import { isAdjustmentTransaction } from '../../../utils/transactionUtils';
 export const BudgetDetailScreen = () => {
   const params = useLocalSearchParams<{ budgetId: string }>();
   const { budgetId } = params;
-  const { budgets, transactions, categories, formatCurrency } = useStore();
+  const budgets = useStore((state) => state.budgets);
+  const transactions = useStore((state) => state.transactions);
+  const categories = useStore((state) => state.categories);
+  const formatCurrency = useStore((state) => state.formatCurrency);
   const { t, translateName, language } = useTranslation();
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);

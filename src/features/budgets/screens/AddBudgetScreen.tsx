@@ -45,14 +45,12 @@ export const AddBudgetScreen = () => {
 
   const isEditing = !!editingBudget;
 
-  const {
-    addBudget,
-    editBudget,
-    deleteBudget,
-    transactions,
-    categories,
-    currency,
-  } = useStore();
+  const addBudget = useStore((state) => state.addBudget);
+  const editBudget = useStore((state) => state.editBudget);
+  const deleteBudget = useStore((state) => state.deleteBudget);
+  const transactions = useStore((state) => state.transactions);
+  const categories = useStore((state) => state.categories);
+  const currency = useStore((state) => state.currency);
   const { t, language, translateName } = useTranslation();
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);

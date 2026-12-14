@@ -438,16 +438,31 @@ export const createSettingsSlice: StateCreator<
           }
         }
 
-        const report = await AnalyticsManager.generateFullReport(
-          language,
-          activeRange,
-          cycleStartDay,
-        );
-        const dReport = await AnalyticsManager.generateFullReport(
-          language,
-          getLast30DaysRange(),
-          cycleStartDay,
-        );
+        const last30DaysRange = getLast30DaysRange();
+        let report;
+        let dReport;
+
+        if (activeRange.type === 'last30Days') {
+          report = await AnalyticsManager.generateFullReport(
+            language,
+            activeRange,
+            cycleStartDay,
+          );
+          dReport = report;
+        } else {
+          [report, dReport] = await Promise.all([
+            AnalyticsManager.generateFullReport(
+              language,
+              activeRange,
+              cycleStartDay,
+            ),
+            AnalyticsManager.generateFullReport(
+              language,
+              last30DaysRange,
+              cycleStartDay,
+            ),
+          ]);
+        }
         set({ analyticsReport: report, dashboardReport: dReport });
         analyticsDebounceTimer = null;
         triggerWidgetUpdate();

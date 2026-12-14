@@ -27,7 +27,10 @@ const addAlpha = (color: string, opacity: number) => {
 };
 
 export const ExportDataScreen = () => {
-  const { transactions, accounts, categories, checkAndShowAd } = useStore();
+  const transactions = useStore((state) => state.transactions);
+  const accounts = useStore((state) => state.accounts);
+  const categories = useStore((state) => state.categories);
+  const checkAndShowAd = useStore((state) => state.checkAndShowAd);
   const { t, translateName } = useTranslation();
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);

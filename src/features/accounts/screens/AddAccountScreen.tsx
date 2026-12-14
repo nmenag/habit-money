@@ -39,14 +39,12 @@ export const AddAccountScreen = () => {
 
   const isEditing = !!editingAccount;
 
-  const {
-    addAccount,
-    editAccount,
-    adjustAccountBalance,
-    deleteAccount,
-    currency,
-    accounts,
-  } = useStore();
+  const addAccount = useStore((state) => state.addAccount);
+  const editAccount = useStore((state) => state.editAccount);
+  const adjustAccountBalance = useStore((state) => state.adjustAccountBalance);
+  const deleteAccount = useStore((state) => state.deleteAccount);
+  const currency = useStore((state) => state.currency);
+  const accounts = useStore((state) => state.accounts);
   const { t, language, translateName } = useTranslation();
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);

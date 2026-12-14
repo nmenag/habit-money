@@ -20,7 +20,7 @@ export const AccountCard: React.FC<Props> = ({
   onLongPress,
   isActive,
 }) => {
-  const { formatCurrency } = useStore();
+  const formatCurrency = useStore((state) => state.formatCurrency);
   const { t, translateName } = useTranslation();
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);

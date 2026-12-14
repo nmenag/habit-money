@@ -83,6 +83,7 @@ module.exports = {
         monochromeImage: './assets/images/android-icon-monochrome.png',
       },
       predictiveBackGestureEnabled: false,
+      softwareKeyboardLayoutMode: 'resize',
       package: getPackageName(),
       playStoreUrl: `https://play.google.com/store/apps/details?id=${getPackageName()}`,
       googleServicesFile:

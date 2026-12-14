@@ -160,13 +160,17 @@ export const FilterBar: React.FC = React.memo(() => {
 
               <Text
                 variant="labelSmall"
-                style={{
-                  color: isActive
-                    ? theme.colors.onPrimary
-                    : theme.colors.onSurfaceVariant,
-                  fontWeight: isActive ? '700' : '500',
-                  fontSize: 12,
-                }}
+                numberOfLines={1}
+                style={[
+                  styles.chipLabel,
+                  {
+                    color: isActive
+                      ? theme.colors.onPrimary
+                      : theme.colors.onSurfaceVariant,
+                    fontFamily: isActive ? 'Inter-Bold' : 'Inter-Medium',
+                    fontWeight: isActive ? '700' : '500',
+                  },
+                ]}
               >
                 {displayLabel}
               </Text>
@@ -205,11 +209,13 @@ export const FilterBar: React.FC = React.memo(() => {
           />
           <Text
             variant="labelSmall"
-            style={{
-              color: theme.colors.onPrimaryContainer,
-              marginLeft: 4,
-              fontWeight: '600',
-            }}
+            numberOfLines={1}
+            style={[
+              styles.customBadgeLabel,
+              {
+                color: theme.colors.onPrimaryContainer,
+              },
+            ]}
           >
             {customSummary}
           </Text>
@@ -258,10 +264,18 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
     borderWidth: 1,
+  },
+  chipLabel: {
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: 0,
+    includeFontPadding: false,
+    flexShrink: 0,
   },
   chipClose: {
     marginLeft: 5,
@@ -277,5 +291,12 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 12,
     alignSelf: 'flex-start',
+  },
+  customBadgeLabel: {
+    marginLeft: 4,
+    fontFamily: 'Inter-SemiBold',
+    fontWeight: '600',
+    letterSpacing: 0,
+    includeFontPadding: false,
   },
 });

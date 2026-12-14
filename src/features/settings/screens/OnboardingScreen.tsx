@@ -32,7 +32,8 @@ export const OnboardingScreen = () => {
   const theme = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { setLanguage, completeOnboarding } = useStore();
+  const setLanguage = useStore((state) => state.setLanguage);
+  const completeOnboarding = useStore((state) => state.completeOnboarding);
   const { t } = useTranslation();
 
   const [detectedLang, setDetectedLang] = useState<Language>('en');

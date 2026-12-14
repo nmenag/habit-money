@@ -36,6 +36,8 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       transparent
       visible={visible}
       animationType="slide"
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={onClose}
     >
       <View style={styles.modalOverlay}>
