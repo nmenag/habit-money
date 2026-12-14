@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { format, parseISO } from 'date-fns';
 import { enUS, es } from 'date-fns/locale';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { safePush } from '../../../utils/navigationUtils';
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import {
@@ -260,7 +261,7 @@ export const BudgetDetailScreen = () => {
                     size={16}
                     accessibilityLabel={t('edit')}
                     onPress={() =>
-                      router.push({
+                      safePush({
                         pathname: '/add-budget',
                         params: { budget: JSON.stringify(budget) },
                       })
@@ -275,7 +276,7 @@ export const BudgetDetailScreen = () => {
                     size={16}
                     accessibilityLabel="Add Transaction"
                     onPress={() =>
-                      router.push({
+                      safePush({
                         pathname: '/add-transaction',
                         params: { budgetId: budget.id },
                       })
@@ -382,7 +383,7 @@ export const BudgetDetailScreen = () => {
                         key={tx.id}
                         activeOpacity={0.7}
                         onPress={() =>
-                          router.push({
+                          safePush({
                             pathname: '/add-transaction',
                             params: {
                               transaction: JSON.stringify(tx),

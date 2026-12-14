@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { format, parseISO } from 'date-fns';
 import { enUS, es } from 'date-fns/locale';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { safePush } from '../../../utils/navigationUtils';
 import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import {
@@ -194,7 +195,7 @@ export const TransactionsScreen = () => {
   }, [filteredTransactions]);
 
   const handleTransactionPress = useCallback((transaction: any) => {
-    router.push({
+    safePush({
       pathname: '/add-transaction',
       params: { transaction: JSON.stringify(transaction), isEditing: 'true' },
     });
@@ -648,7 +649,7 @@ export const TransactionsScreen = () => {
         ]}
         color="#fff"
         onPress={() =>
-          router.push({
+          safePush({
             pathname: '/add-transaction',
             params: {
               accountId:

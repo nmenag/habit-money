@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
+import { safePush } from '../../../utils/navigationUtils';
 import React, { useCallback, useMemo } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import DraggableFlatList, {
@@ -77,14 +78,14 @@ export const AccountsScreen = () => {
   }, [dashboardReport, transactions]);
 
   const handleAccountPress = useCallback((accountId: string) => {
-    router.push({
+    safePush({
       pathname: '/account-detail',
       params: { accountId },
     });
   }, []);
 
   const handleAddAccount = () => {
-    router.push('/add-account');
+    safePush('/add-account');
   };
 
   const aiInsight = useMemo(() => {

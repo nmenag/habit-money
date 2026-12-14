@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getValidCategoryIcon } from '../../../constants';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { BannerAdComponent } from '../../../shared/components/BannerAdComponent';
+import { useSubmissionLock } from '../../../shared/hooks/useSubmissionLock';
 import { FilterBar } from '../../transactions/components/FilterBar';
 import { useFilterStore } from '../../../store/useFilterStore';
 import { useStore, useTranslation } from '../../../store/useStore';
@@ -36,6 +37,7 @@ export const ExportDataScreen = () => {
   const styles = defaultStyles(theme);
   const insets = useSafeAreaInsets();
   const { selectedRange } = useFilterStore();
+  const { isSubmitting, runLocked } = useSubmissionLock();
 
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(
     null,
@@ -76,14 +78,16 @@ export const ExportDataScreen = () => {
   ]);
 
   const handleExport = async () => {
-    await exportTransactionsToCSV(
-      filteredTransactions,
-      accounts,
-      categories,
-      t,
-      translateName,
-    );
-    await checkAndShowAd();
+    await runLocked(async () => {
+      await exportTransactionsToCSV(
+        filteredTransactions,
+        accounts,
+        categories,
+        t,
+        translateName,
+      );
+      await checkAndShowAd();
+    }, false);
   };
 
   const getAccountIcon = (type: string) => {
@@ -360,7 +364,8 @@ export const ExportDataScreen = () => {
                 mode="contained"
                 icon="file-export"
                 onPress={handleExport}
-                disabled={filteredTransactions.length === 0}
+                disabled={filteredTransactions.length === 0 || isSubmitting}
+                loading={isSubmitting}
                 labelStyle={{ fontFamily: 'Inter-Medium', fontWeight: '500' }}
               >
                 {t('exportData')}

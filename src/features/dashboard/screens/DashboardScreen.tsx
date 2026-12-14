@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { format, parseISO } from 'date-fns';
 import { enUS, es as esLocale } from 'date-fns/locale';
-import { router } from 'expo-router';
+import { safeNavigate, safePush } from '../../../utils/navigationUtils';
 import {
   getLast30DaysRange,
   getRangeForType,
@@ -479,7 +479,7 @@ export const DashboardScreen = React.memo(() => {
               </Text>
             </View>
             <TouchableOpacity
-              onPress={() => router.push('/accounts')}
+              onPress={() => safePush('/accounts')}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               activeOpacity={0.7}
               accessibilityLabel={t('viewAll')}
@@ -499,7 +499,7 @@ export const DashboardScreen = React.memo(() => {
             <View key={acc.id}>
               <TouchableOpacity
                 onPress={() =>
-                  router.push({
+                  safePush({
                     pathname: '/account-detail',
                     params: { accountId: acc.id },
                   })
@@ -668,7 +668,7 @@ export const DashboardScreen = React.memo(() => {
                 {t('noBudgets')}
               </Text>
               <TouchableOpacity
-                onPress={() => router.push('/budgets')}
+                onPress={() => safePush('/budgets')}
                 activeOpacity={0.7}
                 style={[
                   styles.manageBudgetsButton,
@@ -818,7 +818,7 @@ export const DashboardScreen = React.memo(() => {
           <View style={[styles.sectionHeader, { marginBottom: 8 }]}>
             <Text style={styles.sectionTitle}>{t('recentTransactions')}</Text>
             <TouchableOpacity
-              onPress={() => router.push('/transactions')}
+              onPress={() => safeNavigate('/(tabs)/transactions')}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               activeOpacity={0.7}
               accessibilityLabel={t('seeAll')}
@@ -855,7 +855,7 @@ export const DashboardScreen = React.memo(() => {
               return (
                 <View key={tr.id}>
                   <TouchableOpacity
-                    onPress={() => router.push('/transactions')}
+                    onPress={() => safeNavigate('/(tabs)/transactions')}
                     activeOpacity={0.7}
                     style={[styles.transactionRow, { paddingVertical: 12 }]}
                     accessibilityLabel={`${isAdjustment ? t('balanceAdjustment') : tr.note || translateName(cat?.name || 'Other')}, ${tr.type === 'transfer' ? '' : isPositiveTx ? '+' : '-'}${formatCurrency(displayAmount)}, ${format(parseISO(tr.date), 'MMM dd', { locale: language === 'es' ? esLocale : enUS })}`}
@@ -1022,7 +1022,7 @@ export const DashboardScreen = React.memo(() => {
           },
         ]}
         color={theme.colors.onPrimary}
-        onPress={() => router.push('/add-transaction')}
+        onPress={() => safePush('/add-transaction')}
         accessibilityLabel={t('addTransaction')}
         accessibilityRole="button"
       />

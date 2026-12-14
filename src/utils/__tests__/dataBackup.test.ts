@@ -39,6 +39,7 @@ describe('dataBackup', () => {
       getFirstSync: jest.fn(),
       execSync: jest.fn(),
       runSync: jest.fn(),
+      withTransactionSync: jest.fn((cb: () => void) => cb()),
       prepareSync: jest.fn().mockReturnValue(mockPreparedStatement),
     };
 
@@ -134,6 +135,51 @@ describe('dataBackup', () => {
       await restoreFromJSON(onSuccess, mockT);
 
       expect(Alert.alert).toHaveBeenCalledWith('error', 'restoreError');
+    });
+
+    it('rejects partial backups missing required tables without deleting existing data', async () => {
+      (DocumentPicker.getDocumentAsync as jest.Mock).mockResolvedValueOnce({
+        canceled: false,
+        assets: [{ uri: 'file://partial.json' }],
+      });
+      (FileSystem.readAsStringAsync as jest.Mock).mockResolvedValueOnce(
+        JSON.stringify({ data: { accounts: [] } }),
+      );
+
+      await restoreFromJSON(onSuccess, mockT);
+
+      expect(Alert.alert).toHaveBeenCalledWith('error', 'restoreError');
+      expect(mockDb.execSync).not.toHaveBeenCalledWith(
+        'DELETE FROM transactions;',
+      );
+      expect(onSuccess).not.toHaveBeenCalled();
+    });
+
+    it('re-enables foreign_keys pragma even if restore transaction throws', async () => {
+      (DocumentPicker.getDocumentAsync as jest.Mock).mockResolvedValueOnce({
+        canceled: false,
+        assets: [{ uri: 'file://broken.json' }],
+      });
+      (FileSystem.readAsStringAsync as jest.Mock).mockResolvedValueOnce(
+        JSON.stringify({
+          data: {
+            accounts: [{ id: 'a1' }],
+            categories: [],
+            transactions: [],
+            budgets: [],
+            settings: [],
+          },
+        }),
+      );
+      mockPreparedStatement.executeSync.mockImplementationOnce(() => {
+        throw new Error('Constraint violation');
+      });
+
+      await restoreFromJSON(onSuccess, mockT);
+
+      expect(mockDb.execSync).toHaveBeenCalledWith('PRAGMA foreign_keys = ON;');
+      expect(Alert.alert).toHaveBeenCalledWith('error', 'restoreError');
+      expect(onSuccess).not.toHaveBeenCalled();
     });
 
     it('restores database records from valid backup JSON and invokes onSuccess', async () => {

@@ -1,4 +1,5 @@
 import { router, Stack } from 'expo-router';
+import { safePush } from '../../../utils/navigationUtils';
 import React, { useMemo } from 'react';
 import { StyleSheet, View, TouchableOpacity } from 'react-native';
 import DraggableFlatList, {
@@ -163,7 +164,7 @@ export const BudgetsScreen = () => {
             },
           ]}
           onPress={() =>
-            router.push({
+            safePush({
               pathname: '/budget-detail',
               params: { budgetId: item.id },
             })
@@ -517,7 +518,7 @@ export const BudgetsScreen = () => {
           },
         ]}
         color="#fff"
-        onPress={() => router.push('/add-budget')}
+        onPress={() => safePush('/add-budget')}
       />
     </View>
   );
