@@ -14,6 +14,7 @@ import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { BannerAdComponent } from '../../../shared/components/BannerAdComponent';
 import { Budget, useStore, useTranslation } from '../../../store/useStore';
 import { AppTheme, spacing } from '../../../theme/theme';
+import { getReadableAccentColor } from '../../../utils/colorUtils';
 import { fontScale } from '../../../utils/responsive';
 import { getValidCategoryIcon } from '../../../constants';
 import { getMonthRange, isInRange } from '../../../utils/dateFilters';
@@ -149,7 +150,11 @@ export const BudgetsScreen = () => {
     const exceeded = Math.max(spent - item.amount, 0);
     const category = categories.find((c) => c.id === item.categoryId);
     const isOverLimit = spent > item.amount;
-    const categoryColor = item.color || theme.colors.primary;
+    const categoryColor = getReadableAccentColor(
+      item.color || theme.colors.primary,
+      theme.colors.surface,
+      theme.colors.onSurface,
+    );
 
     return (
       <ScaleDecorator>

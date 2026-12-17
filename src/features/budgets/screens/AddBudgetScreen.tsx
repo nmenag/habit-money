@@ -23,6 +23,7 @@ import { formatNumber } from '../../../utils/formatters';
 import { BannerAdComponent } from '../../../shared/components/BannerAdComponent';
 import { AppTheme } from '../../../theme/theme';
 import { fontScale } from '../../../utils/responsive';
+import { getContrastTextColor } from '../../../utils/colorUtils';
 
 const addAlpha = (color: string, opacity: number): string => {
   if (!color.startsWith('#')) return color;
@@ -414,14 +415,18 @@ export const AddBudgetScreen = () => {
                         backgroundColor: c,
                         borderColor: isActiveColor
                           ? theme.colors.primary
-                          : 'transparent',
-                        borderWidth: isActiveColor ? 3.5 : 0,
+                          : theme.colors.outlineVariant,
+                        borderWidth: isActiveColor ? 3.5 : 1,
                       },
                     ]}
                     onPress={() => setColor(c)}
                   >
                     {isActiveColor && (
-                      <Ionicons name="checkmark" size={18} color="#fff" />
+                      <Ionicons
+                        name="checkmark"
+                        size={18}
+                        color={getContrastTextColor(c)}
+                      />
                     )}
                   </TouchableOpacity>
                 );
@@ -435,6 +440,11 @@ export const AddBudgetScreen = () => {
           onPress={handleSave}
           disabled={!isAmountValid || isSubmitting}
           loading={isSubmitting}
+          textColor={
+            isAmountValid
+              ? getContrastTextColor(color)
+              : theme.colors.onSurfaceVariant
+          }
           style={[
             styles.saveBtn,
             {
@@ -444,7 +454,14 @@ export const AddBudgetScreen = () => {
             },
           ]}
           contentStyle={styles.btnContent}
-          labelStyle={styles.btnLabel}
+          labelStyle={[
+            styles.btnLabel,
+            {
+              color: isAmountValid
+                ? getContrastTextColor(color)
+                : theme.colors.onSurfaceVariant,
+            },
+          ]}
         >
           {isEditing ? t('updateBudget') : t('saveBudget')}
         </Button>
@@ -634,7 +651,6 @@ const defaultStyles = (theme: AppTheme) =>
       fontSize: fontScale(15),
       fontFamily: 'Inter-SemiBold',
       fontWeight: '600',
-      color: theme.colors.onPrimary,
     },
     menuContainer: {
       paddingHorizontal: 16,

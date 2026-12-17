@@ -5,6 +5,7 @@ import { Card, Text, useTheme } from 'react-native-paper';
 
 import { Account, useStore, useTranslation } from '../../../store/useStore';
 import { AppTheme } from '../../../theme/theme';
+import { getReadableAccentColor } from '../../../utils/colorUtils';
 import { fontScale } from '../../../utils/responsive';
 
 interface Props {
@@ -38,7 +39,11 @@ export const AccountCard: React.FC<Props> = ({
     }
   };
 
-  const accountColor = account.color || theme.colors.primary;
+  const accountColor = getReadableAccentColor(
+    account.color || theme.colors.primary,
+    theme.colors.surface,
+    theme.colors.onSurface,
+  );
 
   const cardBackground = isActive
     ? theme.colors.elevation.level3
