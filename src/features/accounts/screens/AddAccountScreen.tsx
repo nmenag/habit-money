@@ -25,6 +25,7 @@ import {
 } from '../../../store/useStore';
 import { AppTheme } from '../../../theme/theme';
 import { formatNumber } from '../../../utils/formatters';
+import { getContrastTextColor } from '../../../utils/colorUtils';
 
 export const AddAccountScreen = () => {
   const params = useLocalSearchParams<{ account?: string }>();
@@ -94,6 +95,9 @@ export const AddAccountScreen = () => {
   const [color, setColor] = useState(editingAccount?.color || COLORS[0]);
 
   const isNameValid = name.trim().length >= 2;
+  const saveButtonTextColor = isNameValid
+    ? getContrastTextColor(color)
+    : theme.colors.onSurfaceVariant;
 
   const handleSave = () => {
     if (!name.trim()) {
@@ -458,14 +462,18 @@ export const AddAccountScreen = () => {
                         backgroundColor: c,
                         borderColor: isActiveColor
                           ? theme.colors.primary
-                          : 'transparent',
-                        borderWidth: isActiveColor ? 3.5 : 0,
+                          : theme.colors.outlineVariant,
+                        borderWidth: isActiveColor ? 3.5 : 1,
                       },
                     ]}
                     onPress={() => setColor(c)}
                   >
                     {isActiveColor && (
-                      <Ionicons name="checkmark" size={18} color="#fff" />
+                      <Ionicons
+                        name="checkmark"
+                        size={18}
+                        color={getContrastTextColor(c)}
+                      />
                     )}
                   </TouchableOpacity>
                 );
@@ -479,6 +487,7 @@ export const AddAccountScreen = () => {
           onPress={handleSave}
           disabled={!isNameValid || isSubmitting}
           loading={isSubmitting}
+          textColor={saveButtonTextColor}
           style={[
             styles.saveBtn,
             {
@@ -488,7 +497,7 @@ export const AddAccountScreen = () => {
             },
           ]}
           contentStyle={styles.btnContent}
-          labelStyle={styles.btnLabel}
+          labelStyle={[styles.btnLabel, { color: saveButtonTextColor }]}
         >
           {isEditing ? t('updateAccount') : t('saveAccount')}
         </Button>
@@ -618,7 +627,6 @@ const defaultStyles = (theme: AppTheme) =>
     btnLabel: {
       fontSize: 15,
       fontWeight: '800',
-      color: theme.colors.onPrimary,
     },
     menuContainer: {
       paddingHorizontal: 16,

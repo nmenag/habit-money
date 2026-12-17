@@ -25,6 +25,7 @@ import {
 } from '../../../store/useStore';
 import { getValidCategoryIcon } from '../../../constants';
 import { AppTheme } from '../../../theme/theme';
+import { getReadableAccentColor } from '../../../utils/colorUtils';
 import { fontScale } from '../../../utils/responsive';
 
 export const CategoriesScreen = () => {
@@ -63,7 +64,11 @@ export const CategoriesScreen = () => {
   );
 
   const renderItem = ({ item, drag, isActive }: RenderItemParams<Category>) => {
-    const itemColor = item.color || theme.colors.primary;
+    const itemColor = getReadableAccentColor(
+      item.color || theme.colors.primary,
+      theme.colors.surface,
+      theme.colors.onSurface,
+    );
 
     const cardBg = isActive ? theme.colors.elevation.level3 : `${itemColor}12`;
     const cardBorder = isActive ? theme.colors.primary : `${itemColor}2B`;

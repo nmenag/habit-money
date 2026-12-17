@@ -34,6 +34,10 @@ import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { useSubmissionLock } from '../../../shared/hooks/useSubmissionLock';
 import { useModalRouteLock } from '../../../utils/navigationUtils';
 import { AppTheme } from '../../../theme/theme';
+import {
+  getContrastTextColor,
+  getReadableAccentColor,
+} from '../../../utils/colorUtils';
 
 export const AddCategoryScreen = () => {
   const params = useLocalSearchParams<{ category?: string }>();
@@ -247,8 +251,8 @@ export const AddCategoryScreen = () => {
                       backgroundColor: c,
                       borderColor: isActiveColor
                         ? theme.colors.primary
-                        : 'transparent',
-                      borderWidth: isActiveColor ? 3.5 : 0,
+                        : theme.colors.outlineVariant,
+                      borderWidth: isActiveColor ? 3.5 : 1,
                     },
                   ]}
                   onPress={() => setColor(c)}
@@ -257,7 +261,7 @@ export const AddCategoryScreen = () => {
                     <MaterialCommunityIcons
                       name="check"
                       size={18}
-                      color="#fff"
+                      color={getContrastTextColor(c)}
                     />
                   )}
                 </TouchableOpacity>
@@ -278,6 +282,11 @@ export const AddCategoryScreen = () => {
           <View style={styles.iconGrid}>
             {ICONS.map((i) => {
               const isActiveIcon = icon === i;
+              const visibleAccent = getReadableAccentColor(
+                color,
+                theme.colors.elevation.level1,
+                theme.colors.onSurface,
+              );
               return (
                 <TouchableOpacity
                   key={i}
@@ -286,10 +295,10 @@ export const AddCategoryScreen = () => {
                     styles.iconBox,
                     {
                       backgroundColor: isActiveIcon
-                        ? `${color}1A`
+                        ? `${visibleAccent}1A`
                         : theme.colors.elevation.level1,
                       borderColor: isActiveIcon
-                        ? color
+                        ? visibleAccent
                         : theme.colors.outlineVariant,
                       borderWidth: isActiveIcon ? 2 : 1,
                     },
@@ -299,7 +308,11 @@ export const AddCategoryScreen = () => {
                   <MaterialCommunityIcons
                     name={i as any}
                     size={22}
-                    color={isActiveIcon ? color : theme.colors.onSurfaceVariant}
+                    color={
+                      isActiveIcon
+                        ? visibleAccent
+                        : theme.colors.onSurfaceVariant
+                    }
                   />
                 </TouchableOpacity>
               );
@@ -312,6 +325,11 @@ export const AddCategoryScreen = () => {
           onPress={handleSave}
           disabled={!isNameValid || isSubmitting}
           loading={isSubmitting}
+          textColor={
+            isNameValid
+              ? getContrastTextColor(color)
+              : theme.colors.onSurfaceVariant
+          }
           style={[
             styles.saveBtn,
             {
@@ -321,7 +339,14 @@ export const AddCategoryScreen = () => {
             },
           ]}
           contentStyle={styles.btnContent}
-          labelStyle={styles.btnLabel}
+          labelStyle={[
+            styles.btnLabel,
+            {
+              color: isNameValid
+                ? getContrastTextColor(color)
+                : theme.colors.onSurfaceVariant,
+            },
+          ]}
         >
           {isEditing ? t('updateCategory') : t('saveCategory')}
         </Button>
@@ -447,7 +472,6 @@ const defaultStyles = (theme: AppTheme) =>
     btnLabel: {
       fontSize: 15,
       fontWeight: '600',
-      color: theme.colors.onPrimary,
     },
     menuContainer: {
       paddingHorizontal: 16,
