@@ -26,16 +26,16 @@ importers:
         specifier: ^24.1.1
         version: 24.1.1(@react-native-firebase/app@24.1.1(expo@55.0.32)(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0))(expo@55.0.32)
       '@react-navigation/bottom-tabs':
-        specifier: ^7.23.0
+        specifier: ^7.15.5
         version: 7.23.0(@react-navigation/native@7.5.4(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0))(react-native-safe-area-context@5.6.2(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0))(react-native-screens@4.23.0(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0))(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0)
       '@react-navigation/elements':
         specifier: ^2.9.48
         version: 2.9.48(@react-navigation/native@7.5.4(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0))(react-native-safe-area-context@5.6.2(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0))(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0)
       '@react-navigation/native':
-        specifier: ^7.5.4
+        specifier: ^7.1.33
         version: 7.5.4(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0)
       '@react-navigation/native-stack':
-        specifier: ^7.21.3
+        specifier: ^7.14.5
         version: 7.21.3(@react-navigation/native@7.5.4(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0))(react-native-safe-area-context@5.6.2(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0))(react-native-screens@4.23.0(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0))(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0)
       '@shopify/flash-list':
         specifier: 2.0.2
