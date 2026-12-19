@@ -19,15 +19,21 @@ Habit Money is a modern, high-performance personal finance tracker built with **
   - **Premium Budget Details**: The upgraded `BudgetDetailScreen` replicates the exact high-fidelity credit-card style aggregate ledger of the Accounts detail view, complete with dynamic progress bars, target limits, color-shifting gamified savings insights capsules, and elegant date-grouped transaction aggregation.
   - **Interactive Insights**: Smart analysis of spending growth, savings rates with a dynamic ProgressBar visualizer, frequency alerts, and month-over-month comparisons that intelligently adapt to historical data availability (requires > 60 days of history).
   - **Expense Charts**: Beautiful, responsive pie and bar charts visualizing category-wise spending and month-over-month growth.
+  - **Income & Expense Category Breakdown**: A combined Insights card with switchable pie charts showing how both income and expenses are distributed across categories for the selected period.
   - **Full WCAG Screen Reader Accessibility**: SVG charts, summaries, and metrics now support native `accessible={true}` and custom `accessibilityLabel` parameters for 100% VoiceOver and TalkBack screen-reader coverage.
+  - **WCAG AA Color Contrast**: Contrast utilities in `src/utils/colorUtils.ts` (`getContrastRatio`, `getContrastTextColor`, `getReadableAccentColor`) automatically pick readable text and checkmark colors on user-selected account, category, and budget colors (4.5:1 minimum).
 
 - **Smart Management**:
   - **Account Tracking**: Manage multiple financial sources (Cash, Bank, Credit).
+  - **Balance Reconciliation**: Adjust an account to its real balance from the account detail screen. Differences are recorded as dedicated `adjustment` transactions (kept out of income/expense totals) that can later be reclassified as an income or expense, preserving ledger integrity.
+  - **Custom Cycle Start Day**: Choose the day of the month your financial period begins (e.g., payday) so monthly budgets and reports align with your real cash cycle.
+  - **Duplicate-Safe Entry**: Transactions are protected against double submission through an idempotency key (unique index in SQLite), a submission lock hook (`useSubmissionLock`), and navigation locking.
   - **Financial Goals**: Set targets (e.g., "New Car") and track progress with estimated monthly savings.
   - **Budgeting**: Define monthly spending limits per category with real-time percentage and remaining balance tracking.
 - **Customization & UX**:
   - **Expanded Registry & Palette**: Added pre-seeded icons (`home-city` for Rent, `controller-classic` for Entertainment, `format-list-bulleted` for Other) and pre-seeded colors (`#16A34A` for Salary, `#ff4081` for Gifts, `#ff5722` for Bills & Taxes) directly into editing choice grids.
   - **Ergonomic FAB Placement**: List absolute button offsets optimized to hover close to the bottom tab bar (where no banner ads reside to cause overlaps) for comfortable reachability.
+  - **Android 15 Edge-to-Edge Support**: Keyboard handling and bottom sheets adapt to Android 15 insets so forms and inputs are never hidden behind the keyboard or system bars.
   - **Dark Mode Ready**: Sleek, high-contrast layouts utilising themed outline tokens (`theme.colors.outlineVariant`) across all modules (Accounts, Categories, Goals, Transactions) to ensure beautiful visual boundaries under dark mode.
   - **Local Timezone Support**: Accurate financial reporting based on your device's local time, ensuring transactions align with your real-world calendar.
   - **Smart Reminders**: Automated daily and weekly notifications to help you stay consistent with your financial tracking.
@@ -58,6 +64,14 @@ Habit Money is a modern, high-performance personal finance tracker built with **
 - **Drag & Drop**: [react-native-draggable-flatlist](https://github.com/computerjazz/react-native-draggable-flatlist)
 - **Visualization**: [react-native-chart-kit](https://github.com/indiespirit/react-native-chart-kit)
 - **Utilities**: `date-fns v4`, `expo-localization`
+
+## 📚 Documentation
+
+- [Architecture](docs/ARCHITECTURE.md): Layers, store slices, and services.
+- [Database Design](docs/DATABASE_DESIGN.md): SQLite schema, relationships, and indexes.
+- [Analytics](docs/ANALYTICS.md): Telemetry events and data sanitization.
+- [Design System](DESIGN.md): Colors, typography, and spacing tokens.
+- [Privacy Policy](docs/PRIVACY_POLICY.md) · [Terms of Service](docs/TERMS_OF_SERVICE.md)
 
 ## 🚀 Getting Started
 
@@ -91,7 +105,7 @@ Habit Money is a modern, high-performance personal finance tracker built with **
    docker compose up
    ```
 
-   For detailed setup and network configuration details (such as connecting physical devices over LAN), check the [Docker Guide](docs/DOCKER.md).
+   The container setup is defined in [`Dockerfile`](Dockerfile) and [`docker-compose.yml`](docker-compose.yml).
 
 ### 📱 Android Development
 
