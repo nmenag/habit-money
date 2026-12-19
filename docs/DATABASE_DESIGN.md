@@ -46,14 +46,15 @@ erDiagram
     }
     TRANSACTIONS {
         TEXT id PK "Unique UUID"
-        TEXT type "income | expense | transfer"
+        TEXT type "income | expense | transfer | adjustment"
         REAL amount "Value of transaction"
-        TEXT date "ISO-8601 UTC String"
+        TEXT date "ISO-8601 local time string"
         TEXT categoryId FK "Category reference"
         TEXT accountId FK "Source account"
         TEXT toAccountId FK "Destination account (transfers)"
         TEXT budgetId FK "Budget reference"
         TEXT note "User remarks"
+        TEXT idempotencyKey "Duplicate submission guard"
     }
     GOALS {
         TEXT id PK "Unique UUID"
@@ -102,17 +103,22 @@ erDiagram
 
 ### 📅 `transactions`
 
-| Column        | Type | Constraints           | Description                          |
-| :------------ | :--- | :-------------------- | :----------------------------------- |
-| `id`          | TEXT | PRIMARY KEY           | Unique identifier.                   |
-| `type`        | TEXT | NOT NULL              | `income`, `expense`, or `transfer`.  |
-| `amount`      | REAL | NOT NULL              | Numerical value.                     |
-| `date`        | TEXT | NOT NULL              | Timestamp of transaction.            |
-| `categoryId`  | TEXT | REFERENCES categories | Link to the category.                |
-| `accountId`   | TEXT | REFERENCES accounts   | Source account.                      |
-| `toAccountId` | TEXT | REFERENCES accounts   | For transfers (Destination account). |
-| `budgetId`    | TEXT | REFERENCES budgets    | Link to a specific budget limit.     |
-| `note`        | TEXT |                       | User description.                    |
+| Column           | Type | Constraints                     | Description                                                                  |
+| :--------------- | :--- | :------------------------------ | :--------------------------------------------------------------------------- |
+| `id`             | TEXT | PRIMARY KEY                     | Unique identifier.                                                           |
+| `type`           | TEXT | NOT NULL                        | `income`, `expense`, `transfer`, or `adjustment`.                            |
+| `amount`         | REAL | NOT NULL                        | Numerical value. Signed for `adjustment` (positive raises the balance).      |
+| `date`           | TEXT | NOT NULL                        | Timestamp of transaction.                                                    |
+| `categoryId`     | TEXT | REFERENCES categories           | Link to the category.                                                        |
+| `accountId`      | TEXT | REFERENCES accounts             | Source account.                                                              |
+| `toAccountId`    | TEXT | REFERENCES accounts             | For transfers (Destination account).                                         |
+| `budgetId`       | TEXT | REFERENCES budgets              | Link to a specific budget limit.                                             |
+| `note`           | TEXT |                                 | User description.                                                            |
+| `idempotencyKey` | TEXT | UNIQUE (partial, when not null) | Client-generated key that prevents duplicate inserts from double submission. |
+
+**Indexes**: `date`, `accountId`, `categoryId`, `toAccountId`, and a partial unique index on `idempotencyKey`.
+
+**Balance adjustments**: Legacy `income`/`expense` rows with the note `Balance Adjustment` / `Ajuste de Saldo` are migrated to `type = 'adjustment'` with a signed amount during `initDb()`.
 
 ### 📊 `budgets`
 
