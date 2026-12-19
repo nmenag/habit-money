@@ -36,7 +36,6 @@ app-example
 .env.preview
 .env.production
 .agents-memory/
-skills-lock.json
 PRODUCT.md
 CODE.md
 /.gemini
