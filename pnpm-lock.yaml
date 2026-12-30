@@ -137,8 +137,8 @@ importers:
         specifier: ~2.30.1
         version: 2.30.1(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0)
       react-native-google-mobile-ads:
-        specifier: ^16.5.0
-        version: 16.5.0(expo@55.0.32)(react@19.2.0)
+        specifier: 16.3.4
+        version: 16.3.4(expo@55.0.32)(react@19.2.0)
       react-native-paper:
         specifier: ^5.15.5
         version: 5.15.5(react-native-safe-area-context@5.6.2(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0))(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0)
@@ -7978,10 +7978,10 @@ packages:
       react: '*'
       react-native: '*'
 
-  react-native-google-mobile-ads@16.5.0:
+  react-native-google-mobile-ads@16.3.4:
     resolution:
       {
-        integrity: sha512-5x9qieagnvC3UuLbvxb3tUQbr5vSNuGrOvSj/R+UghkcflVz2UbeUcSl41KbAJQAoBkkxPJOqQ+kYxtEQwHgsA==,
+        integrity: sha512-UDwyymhXZ//AqQVTcnEGD6Nt2M14LNL332jwi9HEHBsGK+N6VKm+IOgsb/b26mtUHxHW+XrQBilbGtiENdrqTA==,
       }
     peerDependencies:
       expo: '>=47.0.0'
@@ -15560,7 +15560,7 @@ snapshots:
       react: 19.2.0
       react-native: 0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1)
 
-  react-native-google-mobile-ads@16.5.0(expo@55.0.32)(react@19.2.0):
+  react-native-google-mobile-ads@16.3.4(expo@55.0.32)(react@19.2.0):
     dependencies:
       '@iabtcf/core': 1.5.6
       use-deep-compare-effect: 1.8.1(react@19.2.0)
