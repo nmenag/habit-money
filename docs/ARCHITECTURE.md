@@ -33,7 +33,7 @@ The codebase follows a **feature-based architecture**. Each domain (dashboard, t
 habit-money/
 ├── app/                        # Expo Router entry: file-based navigation (tabs & stacks)
 │   ├── (tabs)/                 # Bottom-tab routes
-│   └── *.tsx                   # Stack routes (add-account, add-transaction, goals, etc.)
+│   └── *.tsx                   # Stack routes (add-account, add-transaction, budgets, etc.)
 ├── assets/                     # App icons, splash screen, and static images
 ├── src/
 │   ├── features/               # Feature modules (colocated screens, components & services)
@@ -41,37 +41,43 @@ habit-money/
 │   │   ├── budgets/
 │   │   ├── categories/
 │   │   ├── dashboard/
-│   │   ├── goals/
-│   │   ├── insights/
+│   │   ├── insights/           # Includes services/ (AnalyticsService, InsightEngine, AnalyticsManager)
 │   │   ├── settings/
 │   │   └── transactions/
 │   ├── shared/
-│   │   └── components/         # Truly reusable UI primitives (cards, modals, pickers…)
+│   │   ├── components/         # Truly reusable UI primitives (cards, modals, pickers…)
+│   │   └── hooks/              # Shared hooks (e.g., useSubmissionLock.ts)
 │   ├── db/
 │   │   └── schema.ts           # Table creation, indexing, and migrations
 │   ├── store/
 │   │   ├── useStore.ts         # Root Zustand store (combines all slices)
 │   │   ├── useFilterStore.ts   # Scoped transaction-filter state
 │   │   ├── types.ts            # Global store type definitions
-│   │   └── slices/             # Domain slices (accounts, categories, transactions, …)
+│   │   └── slices/             # Domain slices (accounts, categories, budgets, transactions, settings)
 │   ├── services/
-│   │   ├── analytics/          # AnalyticsService, InsightEngine, AnalyticsManager
+│   │   ├── AppLockService.ts   # Biometric / device lock state and verification
 │   │   ├── NotificationService.ts
-│   │   └── ProductAnalyticsService.ts # Strongly typed Firebase Analytics & Crashlytics service
+│   │   ├── ProductAnalyticsService.ts # Strongly typed Firebase Analytics & Crashlytics service
+│   │   └── ReviewManager.ts    # In-app store review prompt orchestration
 │   ├── i18n/                   # Translations (en.ts / es.ts) and locale helpers
 │   ├── theme/                  # Color tokens and Material Design 3 theme config
 │   ├── constants/              # App-wide constants (colors, icon sets, currencies…)
-│   ├── navigation/             # Navigation helpers and typed route params
 │   ├── ads/                    # AdMob banner/interstitial wrappers
 │   ├── widgets/                # Android home screen widget layout & task handler
+│   ├── __integration__/        # Cross-slice integration tests with mock SQLite DB
 │   └── utils/
+│       ├── categoryGrowth.ts   # Category growth percentage helpers
+│       ├── colorUtils.ts       # WCAG AA contrast ratio & readable text/accent helpers
 │       ├── csvExport.ts        # CSV generation and sharing
 │       ├── dataBackup.ts       # JSON backup and restore logic
 │       ├── dateFilters.ts      # Date-range filtering helpers
-│       ├── dateUtils.ts        # UTC/local conversion utilities
+│       ├── dateUtils.ts        # Local ISO-8601 date formatting utilities
 │       ├── formatters.ts       # Currency and number formatting
+│       ├── navigationUtils.ts  # Navigation helpers and lock guards
 │       ├── responsive.ts       # Screen-size helpers
-│       └── scoreCalculator.ts  # Financial health score computation
+│       ├── scoreCalculator.ts  # Financial health score computation
+│       ├── transactionUtils.ts # Adjustment and transaction sign helpers
+│       └── widgetUpdater.tsx   # Android home screen widget update trigger
 ├── docs/                       # Architecture, database design, and legal docs
 └── seeds/                      # Seed data for development and testing
 ```
@@ -85,8 +91,8 @@ habit-money/
 The UI is built with **React Native Paper** (Material Design 3), ensuring a premium, consistent look. Navigation is handled by **Expo Router**, which provides a robust, file-based routing system similar to Next.js.
 
 - **Theme Casting Pattern**: To achieve absolute type safety, we cast standard `useTheme()` to `AppTheme` (e.g. `useTheme<AppTheme>()`). This gives the presentation layer fully typed access to custom branded colors (like `income`, `incomeContainer`, `warningContainer`, and `errorContainer`) without resorting to fragile `(theme.colors as any)` cast overrides.
-- **Dynamic Dark Mode Contrast**: Legend containers, settings rows, and card boundaries avoid hardcoded colors. They bind dynamically to theme-level tokens (like `theme.colors.outlineVariant`) across all modules (Accounts, Categories, Budgets, Goals, Transactions), ensuring beautiful, premium visual boundaries under both light and dark mode.
-- **Universal Accessibility (WCAG)**: Graphical canvases (Pie and Bar SVG charts), summary metric panels, and dynamic progress bars are fitted with native `accessible={true}` configurations and descriptive `accessibilityLabel` parameters to ensure that VoiceOver and TalkBack screen-reader users receive clear, spoken reports of their financial health.
+- **Dynamic Dark Mode Contrast**: Legend containers, settings rows, and card boundaries avoid hardcoded colors. They bind dynamically to theme-level tokens (like `theme.colors.outlineVariant`) across all modules (Accounts, Categories, Budgets, Transactions), ensuring beautiful, premium visual boundaries under both light and dark mode.
+- **Universal Accessibility (WCAG)**: Graphical canvases (Pie and Bar SVG charts), summary metric panels, and dynamic progress bars are fitted with native `accessible={true}` configurations and descriptive `accessibilityLabel` parameters to ensure that VoiceOver and TalkBack screen-reader users receive clear, spoken reports of their financial health. Color utilities in `src/utils/colorUtils.ts` enforce WCAG AA contrast ratios (4.5:1 minimum) on user-selected colors.
 
 Each feature module exports its screens and components through a barrel `index.ts`, keeping imports clean and enforcing feature boundaries.
 
@@ -94,16 +100,15 @@ Each feature module exports its screens and components through a barrel `index.t
 
 We use **Zustand v5** with a **sliced store pattern** for lightweight, performant state management. Each domain slice lives in `src/store/slices/` and is composed into the root store in `useStore.ts`.
 
-| Slice               | Responsibility                               |
-| ------------------- | -------------------------------------------- |
-| `accountsSlice`     | Account CRUD and balance management          |
-| `categoriesSlice`   | Category CRUD and ordering                   |
-| `budgetsSlice`      | Budget CRUD and spending-limit tracking      |
-| `goalsSlice`        | Goal CRUD and progress tracking              |
-| `transactionsSlice` | Transaction CRUD, filtering, and totals      |
-| `settingsSlice`     | Language, currency, theme, and notifications |
+| Slice               | Responsibility                                                |
+| ------------------- | ------------------------------------------------------------- |
+| `accountsSlice`     | Account CRUD, archiving, and balance management               |
+| `categoriesSlice`   | Category CRUD, archiving, and ordering                        |
+| `budgetsSlice`      | Budget CRUD and spending-limit tracking                       |
+| `transactionsSlice` | Transaction CRUD, transfers, adjustments, filtering, & totals |
+| `settingsSlice`     | Language, currency, cycle start day, theme, & notifications   |
 
-- **`useFilterStore`**: Dedicated store for transaction filter state (date range, type, custom boundaries), defaulting to "Last 30 Days", keeping filter logic isolated from the main data store.
+- **`useFilterStore`**: Dedicated store for transaction filter state (date range, type, custom boundaries), defaulting to "Last 30 Days" and respecting the user's `cycleStartDay`, keeping filter logic isolated from the main data store.
 
 ### 3. Data Persistence (SQLite)
 
@@ -117,11 +122,14 @@ See [DATABASE_DESIGN.md](DATABASE_DESIGN.md) for the full schema and ERD.
 
 ### 4. Service Layer (Analytics, Insights, & Notifications)
 
-- **`AnalyticsService`**: Queries SQLite directly to compute spending totals, income vs. balance-adjustment breakdowns, and category-level growth rates utilizing flexible `DateRange` objects.
-- **`InsightEngine`**: Wraps `AnalyticsService` to derive actionable insights (savings rate, frequency alerts, financial health score).
-- **`AnalyticsManager`**: Facade that aggregates and caches insight data for the Insights screen.
+- **`AnalyticsService`**, **`InsightEngine`**, and **`AnalyticsManager`** (`src/features/insights/services/`):
+  - **`AnalyticsService`**: Queries SQLite directly to compute spending totals, income vs. balance-adjustment breakdowns, and category-level growth rates utilizing flexible `DateRange` objects.
+  - **`InsightEngine`**: Wraps `AnalyticsService` to derive actionable insights (savings rate, frequency alerts, financial health score, cycle-to-date and early-cycle comparisons).
+  - **`AnalyticsManager`**: Facade that aggregates and computes insight data for the Dashboard and Insights screens, including cycle-to-date comparisons and category breakdowns.
+- **`AppLockService`**: Manages biometric/device authentication preferences via `expo-local-authentication` and `expo-secure-store`.
 - **`NotificationService`**: Schedules and cancels local daily/weekly reminders via `expo-notifications` to encourage consistent app usage.
 - **`ProductAnalyticsService`**: Strongly typed interface wrapping Firebase Analytics and Crashlytics, enforcing automated parameter sanitization to filter out financial details and PII before transmitting logs.
+- **`ReviewManager`**: Orchestrates non-intrusive in-app store review pre-prompts and native review requests.
 
 All service logic is decoupled from the UI layer to maximize testability and enable future unit tests.
 
@@ -148,6 +156,6 @@ Habit Money includes a native Android home screen widget built with `react-nativ
 - **Separation of Concerns**: UI components are responsible only for rendering. Stores handle data fetching, mutations, and derived state. Services handle business logic.
 - **Sliced Zustand Store**: State is divided into domain slices and composed at the root store level, making each slice independently understandable and easy to extend.
 - **Immutable State**: Zustand stores are updated via pure setter functions to ensure predictable UI updates and simple debugging.
-- **UTC Standardization**: All dates are stored and processed in UTC at the core level to prevent time-drift or calculation errors across locales. Display formatting applies the device timezone only at the presentation layer.
+- **Local Timezone ISO-8601 Standardization**: All transaction and filter dates are stored as local ISO-8601 strings (`YYYY-MM-DDTHH:mm:ss.SSS`) using helpers in `src/utils/dateUtils.ts`, ensuring transactions and custom financial cycles align accurately with the user's device calendar.
 - **Lazy Rendering**: Complex visual assets (charts, heavy lists) are only rendered when the relevant screen is focused, using `useFocusEffect` and `FlashList` for optimal fluidity.
 - **Performance Lists**: `@shopify/flash-list` replaces standard `FlatList` throughout the app, delivering significantly better scroll performance with large transaction datasets.

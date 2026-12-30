@@ -11,13 +11,13 @@ Habit Money is a modern, high-performance personal finance tracker built with **
 - **Expo Router Navigation**: Modern, file-based routing architecture for robust deep linking and smooth transitions.
 - **First-Launch Onboarding**: Auto-detects system language and currency on first launch, providing a completely localized experience backed by a highly stable, asynchronous prepared SQLite statement validation pipeline to ensure transaction safety during initialization.
 - **Dynamic Ledger Grid**: Beautiful standalone contained Material Design 3 cards separating Real Income, Expenses, and Remaining Balance with responsive font sizing, directional icon badges, and dynamic container styling for positive vs. negative cash flows.
-- **Dedicated Settings Tab**: A centralized hub for managing Accounts, Categories, Budgets, and Goals, keeping the main dashboard clean and focused.
-- **Interactive Reordering**: Full **Drag & Drop** support for Accounts, Categories, Budgets, and Goals, utilizing robust gesture controls (`onLongPress` sort reordering) to ensure vertical list scrolling remains perfectly smooth and free from accidental drag triggers.
+- **Dedicated Settings Tab**: A centralized hub for managing Accounts, Categories, and Budgets, keeping the main dashboard clean and focused.
+- **Interactive Reordering**: Full **Drag & Drop** support for Accounts, Categories, and Budgets, utilizing robust gesture controls (`onLongPress` sort reordering) to ensure vertical list scrolling remains perfectly smooth and free from accidental drag triggers.
 - **Category & Account Localizer**: Handled complete locale integration so that editing screens, default category names (e.g. food, rent, entertainment), account types, and input placeholders dynamically translate and initialize in the active language instead of falling back to English.
 - **Visual Financial Health**:
-  - **Dynamic Dashboard**: Real-time overview of net balance and cash flow, defaulting to the Last 30 Days with dynamic timeline filtering.
+  - **Dynamic Dashboard**: Real-time overview of net balance and cash flow, defaulting to the Last 30 Days with dynamic timeline filtering. Surfaces actionable category insights (`top-category`, `category-growth`), excludes archived accounts from active totals, and labels recent transactions from a prior cycle (`Previous cycle`).
   - **Premium Budget Details**: The upgraded `BudgetDetailScreen` replicates the exact high-fidelity credit-card style aggregate ledger of the Accounts detail view, complete with dynamic progress bars, target limits, color-shifting gamified savings insights capsules, and elegant date-grouped transaction aggregation.
-  - **Interactive Insights**: Smart analysis of spending growth, savings rates with a dynamic ProgressBar visualizer, frequency alerts, and month-over-month comparisons that intelligently adapt to historical data availability (requires > 60 days of history).
+  - **Interactive Insights**: Smart analysis of spending growth, savings rates with a dynamic ProgressBar visualizer, frequency alerts, and **Cycle-to-Date Comparisons** that compare the current financial cycle to the same elapsed point in the previous cycle (with an early-cycle guardrail waiting until day 4 once expenses are logged so early days don't skew trends, and adapting to historical data availability requiring > 60 days of history).
   - **Expense Charts**: Beautiful, responsive pie and bar charts visualizing category-wise spending and month-over-month growth.
   - **Income & Expense Category Breakdown**: A combined Insights card with switchable pie charts showing how both income and expenses are distributed across categories for the selected period.
   - **Full WCAG Screen Reader Accessibility**: SVG charts, summaries, and metrics now support native `accessible={true}` and custom `accessibilityLabel` parameters for 100% VoiceOver and TalkBack screen-reader coverage.
@@ -25,20 +25,21 @@ Habit Money is a modern, high-performance personal finance tracker built with **
 
 - **Smart Management**:
   - **Account Tracking**: Manage multiple financial sources (Cash, Bank, Credit).
+  - **Account & Category Archiving**: Soft-archive accounts or categories to hide them from active lists, dashboard totals, and new transaction forms while preserving all historical transactions, reports, and JSON backups (with protection against archiving the last active account).
   - **Balance Reconciliation**: Adjust an account to its real balance from the account detail screen. Differences are recorded as dedicated `adjustment` transactions (kept out of income/expense totals) that can later be reclassified as an income or expense, preserving ledger integrity.
   - **Custom Cycle Start Day**: Choose the day of the month your financial period begins (e.g., payday) so monthly budgets and reports align with your real cash cycle.
   - **Duplicate-Safe Entry**: Transactions are protected against double submission through an idempotency key (unique index in SQLite), a submission lock hook (`useSubmissionLock`), and navigation locking.
-  - **Financial Goals**: Set targets (e.g., "New Car") and track progress with estimated monthly savings.
   - **Budgeting**: Define monthly spending limits per category with real-time percentage and remaining balance tracking.
 - **Customization & UX**:
   - **Expanded Registry & Palette**: Added pre-seeded icons (`home-city` for Rent, `controller-classic` for Entertainment, `format-list-bulleted` for Other) and pre-seeded colors (`#16A34A` for Salary, `#ff4081` for Gifts, `#ff5722` for Bills & Taxes) directly into editing choice grids.
   - **Ergonomic FAB Placement**: List absolute button offsets optimized to hover close to the bottom tab bar (where no banner ads reside to cause overlaps) for comfortable reachability.
   - **Android 15 Edge-to-Edge Support**: Keyboard handling and bottom sheets adapt to Android 15 insets so forms and inputs are never hidden behind the keyboard or system bars.
-  - **Dark Mode Ready**: Sleek, high-contrast layouts utilising themed outline tokens (`theme.colors.outlineVariant`) across all modules (Accounts, Categories, Goals, Transactions) to ensure beautiful visual boundaries under dark mode.
+  - **Dark Mode Ready**: Sleek, high-contrast layouts utilising themed outline tokens (`theme.colors.outlineVariant`) across all modules (Accounts, Categories, Budgets, Transactions) to ensure beautiful visual boundaries under dark mode.
   - **Local Timezone Support**: Accurate financial reporting based on your device's local time, ensuring transactions align with your real-world calendar.
   - **Smart Reminders**: Automated daily and weekly notifications to help you stay consistent with your financial tracking.
 
 - **Data Mobility & Security**:
+  - **Biometric App Lock**: Optional device authentication (`expo-local-authentication` + `expo-secure-store`) to lock the app on launch and when returning from the background.
   - **Export to CSV**: Download full transaction history with date-range filters for external spreadsheet analysis.
   - **JSON Backup & Restore**: Securely export and import all application data to local JSON files for long-term data protection.
 - **Compliance & Privacy**:
@@ -162,7 +163,7 @@ The app supports different configurations via the `APP_VARIANT` environment vari
 
 - **Development**: `APP_VARIANT=development pnpm expo run:android` (Package: `com.habitmoney.dev`)
 - **Preview**: `APP_VARIANT=preview pnpm expo run:android` (Package: `com.habitmoney.preview`)
-- **Production**: `pnpm expo run:android` (Package: `com.habitmoney`)
+- **Production**: `pnpm expo run:android` (Package: `com.finhabit`)
 
 #### 📦 Build APK locally
 
@@ -241,7 +242,7 @@ Habit Money includes a comprehensive **unit test suite** powered by **Jest** and
 ## 🔄 CI/CD
 
 - **GitHub Actions**:
-  - **Continuous Integration**: Every Pull Request to `main` triggers a validation pipeline that runs `expo-doctor`, `lint`, and `type-check`.
+  - **Continuous Integration**: Every Pull Request to `main` triggers a validation pipeline that runs PR title validation, `expo-doctor`, `lint`, `type-check`, unit tests (`pnpm test`), commitlint, and PR size labeling.
   - **Automated Releases**: Pushes to `main` trigger a release workflow that automatically creates a GitHub Release tagged with the version from `package.json`.
 - **Quality Control**:
   - `pnpm test`: Run the full unit test suite.
@@ -259,7 +260,7 @@ This project is configured for **EAS (Expo Application Services)** to handle bui
 
 The application configuration is dynamic and handles three variants: `development`, `preview`, and `production`.
 
-- **Slug**: `habit-money` (Matches the associated EAS Project ID).
+- **Slug**: `fin-habit` (Matches the associated EAS Project ID).
 - **Name**: `Habit Money`.
 - **Scheme**: `habitmoney`.
 

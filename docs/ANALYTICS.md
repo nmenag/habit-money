@@ -52,14 +52,14 @@ To set up the native Android configuration:
 
 ## 3. Product Analytics Service
 
-A centralized, strongly typed service is implemented at [ProductAnalyticsService.ts](file:///home/nmenag/personal-projects/fin-habit/src/services/ProductAnalyticsService.ts) to manage all interactions with Firebase, decoupling the UI/screens from direct native Firebase calls.
+A centralized, strongly typed service is implemented at [ProductAnalyticsService.ts](../src/services/ProductAnalyticsService.ts) to manage all interactions with Firebase, decoupling the UI/screens from direct native Firebase calls.
 
 ### Core Architecture
 
-- **Initialization**: Automatically called on app startup in `App.tsx` via `ProductAnalyticsService.init()`.
-- **Global Error Handling**: Unhandled JS errors are automatically captured globally and recorded to Crashlytics via the `ErrorUtils` global handler.
-- **Auto Screen Tracking**: Centralized route listener configured on `NavigationContainer` in `App.tsx` logs views automatically as routes change.
-- **Zustand Integrations**: Store slices (`accountsSlice.ts`, `transactionsSlice.ts`, `budgetsSlice.ts`, `goalsSlice.ts`) trigger analytic events atomically during write operations.
+- **Initialization**: Automatically called on app startup in `app/_layout.tsx` via `ProductAnalyticsService.init()`.
+- **Global Error Handling**: Unhandled JS errors are automatically captured globally in `app/_layout.tsx` and recorded to Crashlytics via the `ErrorUtils` global handler.
+- **Auto Screen Tracking**: Centralized route listener using `usePathname()` from `expo-router` in `app/_layout.tsx` logs screen views automatically as routes change.
+- **Zustand Integrations**: Store slices (`accountsSlice.ts`, `transactionsSlice.ts`, `budgetsSlice.ts`) trigger analytic events atomically during write operations.
 
 ---
 
@@ -68,7 +68,7 @@ A centralized, strongly typed service is implemented at [ProductAnalyticsService
 ### Core & Lifecycle Events
 
 - **`app_open`**: Triggered when the application initializes.
-- **`app_background`**: Triggered when the app goes into the background.
+- **`app_backgrounded`**: Triggered when the app goes into the background.
 - **`app_foreground`**: Triggered when the app returns to the foreground.
 
 ### Onboarding
@@ -79,11 +79,11 @@ A centralized, strongly typed service is implemented at [ProductAnalyticsService
 ### Transaction Lifecycle
 
 - **`transaction_created`**: Logs when a transaction is added.
-  - _Parameters_: `{ transaction_type: 'expense' | 'income' | 'transfer' }`
+  - _Parameters_: `{ transaction_type: 'expense' | 'income' | 'transfer' | 'adjustment' }`
 - **`transaction_updated`**: Logs when a transaction is edited.
-  - _Parameters_: `{ transaction_type: 'expense' | 'income' | 'transfer' }`
+  - _Parameters_: `{ transaction_type: 'expense' | 'income' | 'transfer' | 'adjustment' }`
 - **`transaction_deleted`**: Logs when a transaction is deleted.
-  - _Parameters_: `{ transaction_type: 'expense' | 'income' | 'transfer' }`
+  - _Parameters_: `{ transaction_type: 'expense' | 'income' | 'transfer' | 'adjustment' }`
 
 ### Account Lifecycle
 
@@ -99,7 +99,9 @@ A centralized, strongly typed service is implemented at [ProductAnalyticsService
 - **`budget_created`**: Logs when a new budget is created.
 - **`budget_updated`**: Logs when an existing budget is modified.
 
-### Goal Lifecycle
+### Goal Lifecycle (Legacy)
+
+> Retained as legacy methods in `ProductAnalyticsService` though the Goals feature has been retired from the UI.
 
 - **`goal_created`**: Logs when a financial goal is created.
 - **`goal_updated`**: Logs when a financial goal is modified.
@@ -115,7 +117,7 @@ A centralized, strongly typed service is implemented at [ProductAnalyticsService
 - **`accounts_viewed`**: Tracks access to the Accounts list screen.
 - **`transactions_viewed`**: Tracks access to the Transactions screen.
 - **`budgets_viewed`**: Tracks access to the Budgets screen.
-- **`goals_viewed`**: Tracks access to the Goals screen.
+- **`goals_viewed`**: Legacy screen event retained in `ProductAnalyticsService`.
 - **`insights_screen_viewed`**: Tracks access to the Insights screen.
 
 ---
