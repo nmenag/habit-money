@@ -53,6 +53,18 @@ export const ExportDataScreen = () => {
   const [categorySheetOpen, setCategorySheetOpen] = useState(false);
   const [typeSheetOpen, setTypeSheetOpen] = useState(false);
 
+  const sortedAccounts = useMemo(() => {
+    return [...accounts].sort(
+      (a, b) => Number(Boolean(a.isArchived)) - Number(Boolean(b.isArchived)),
+    );
+  }, [accounts]);
+
+  const sortedCategories = useMemo(() => {
+    return [...categories].sort(
+      (a, b) => Number(Boolean(a.isArchived)) - Number(Boolean(b.isArchived)),
+    );
+  }, [categories]);
+
   const activeAccount = selectedAccountId
     ? accounts.find((a) => a.id === selectedAccountId)
     : null;
@@ -444,7 +456,7 @@ export const ExportDataScreen = () => {
           </View>
         </TouchableOpacity>
 
-        {accounts.map((acc) => {
+        {sortedAccounts.map((acc) => {
           const isSelected = selectedAccountId === acc.id;
           const accColor = acc.color || theme.colors.primary;
           const accIcon = getAccountIcon(acc.type);
@@ -487,6 +499,7 @@ export const ExportDataScreen = () => {
                   }}
                 >
                   {translateName(acc.name)}
+                  {acc.isArchived ? ` (${t('archived')})` : ''}
                 </Text>
               </View>
               <View
@@ -561,7 +574,7 @@ export const ExportDataScreen = () => {
             </Text>
           </TouchableOpacity>
 
-          {categories.map((cat) => {
+          {sortedCategories.map((cat) => {
             const isSelected = selectedCategoryId === cat.id;
             const catColor = cat.color || theme.colors.primary;
             return (
@@ -604,6 +617,7 @@ export const ExportDataScreen = () => {
                   numberOfLines={1}
                 >
                   {translateName(cat.name)}
+                  {cat.isArchived ? ` (${t('archived')})` : ''}
                 </Text>
               </TouchableOpacity>
             );

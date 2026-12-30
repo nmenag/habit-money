@@ -135,4 +135,54 @@ describe('categoriesSlice', () => {
     expect(list[0].displayOrder).toBe(0);
     expect(list[1].displayOrder).toBe(1);
   });
+
+  it('archives and unarchives a category', () => {
+    store.setState({
+      categories: [
+        { id: '1', name: 'Cat 1', type: 'expense', displayOrder: 0 },
+      ],
+    });
+
+    store.getState().archiveCategory('1');
+
+    expect(mockDb.runSync).toHaveBeenCalledWith(
+      'UPDATE categories SET isArchived = 1 WHERE id = ?',
+      ['1'],
+    );
+    expect(store.getState().categories[0].isArchived).toBe(true);
+
+    store.getState().unarchiveCategory('1');
+
+    expect(mockDb.runSync).toHaveBeenCalledWith(
+      'UPDATE categories SET isArchived = 0 WHERE id = ?',
+      ['1'],
+    );
+    expect(store.getState().categories[0].isArchived).toBe(false);
+  });
+
+  it('preserves isArchived flag when editing an archived category', () => {
+    store.setState({
+      categories: [
+        {
+          id: '1',
+          name: 'Old',
+          type: 'expense',
+          displayOrder: 0,
+          isArchived: true,
+        },
+      ],
+    });
+
+    store.getState().editCategory({
+      id: '1',
+      name: 'New',
+      type: 'expense',
+      icon: 'tag',
+      color: '#111',
+      displayOrder: 0,
+    });
+
+    expect(store.getState().categories[0].name).toBe('New');
+    expect(store.getState().categories[0].isArchived).toBe(true);
+  });
 });

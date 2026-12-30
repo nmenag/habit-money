@@ -85,6 +85,11 @@ export const DashboardScreen = React.memo(() => {
   const { width } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
 
+  const activeAccounts = useMemo(
+    () => accounts.filter((a) => !a.isArchived),
+    [accounts],
+  );
+
   React.useEffect(() => {
     if (!dashboardReport) {
       refreshAnalytics();
@@ -111,7 +116,10 @@ export const DashboardScreen = React.memo(() => {
     const calendarExpenses = monthlyExpenses;
     const calendarIncome = monthlyIncome;
 
-    const totalBalance = accounts.reduce((sum, a) => sum + a.currentBalance, 0);
+    const totalBalance = activeAccounts.reduce(
+      (sum, a) => sum + a.currentBalance,
+      0,
+    );
     const recentTransactions = transactions.slice(0, 5);
 
     const activeRange = hasCurrentMonthData
@@ -174,7 +182,7 @@ export const DashboardScreen = React.memo(() => {
     };
   }, [
     dashboardReport,
-    accounts,
+    activeAccounts,
     transactions,
     budgets,
     categories,
@@ -500,7 +508,7 @@ export const DashboardScreen = React.memo(() => {
 
           <Divider style={{ marginVertical: spacing.sm }} />
 
-          {accounts.slice(0, 3).map((acc, index) => (
+          {activeAccounts.slice(0, 3).map((acc, index) => (
             <View key={acc.id}>
               <TouchableOpacity
                 onPress={() =>
@@ -560,7 +568,7 @@ export const DashboardScreen = React.memo(() => {
                   {formatCurrency(acc.currentBalance, acc.currency)}
                 </Text>
               </TouchableOpacity>
-              {index < Math.min(accounts.length, 3) - 1 && <Divider />}
+              {index < Math.min(activeAccounts.length, 3) - 1 && <Divider />}
             </View>
           ))}
         </Card.Content>

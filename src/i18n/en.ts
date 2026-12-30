@@ -599,4 +599,16 @@ export const en = {
   totalIncome: 'Total Income',
   netTotal: 'Net Total',
   totalTransfers: 'Total Transfers',
+  archived: 'Archived',
+  archive: 'Archive',
+  unarchive: 'Unarchive',
+  archivedAccounts: 'Archived Accounts',
+  archivedCategories: 'Archived Categories',
+  archiveAccount: 'Archive Account',
+  archiveAccountConfirm:
+    'Archive "{{name}}"? It will be hidden from active lists and new transactions, but all historical transactions will be preserved.',
+  cannotArchiveLastAccount: 'You must keep at least one active account.',
+  archiveCategory: 'Archive Category',
+  archiveCategoryConfirm:
+    'Archive "{{name}}"? It will be hidden when creating new transactions, but existing transactions and reports will keep it.',
 };

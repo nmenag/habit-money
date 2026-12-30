@@ -110,12 +110,16 @@ export const createSettingsSlice: StateCreator<
   loadData: () => {
     const db = getDb();
 
-    const accounts = db.getAllSync<Account>(
-      'SELECT id, name, type, initialBalance, currentBalance, color, currency, displayOrder FROM accounts ORDER BY displayOrder ASC, name ASC',
-    );
-    const categories = db.getAllSync<Category>(
-      'SELECT id, name, type, icon, color, displayOrder FROM categories ORDER BY displayOrder ASC, name ASC',
-    );
+    const accounts = db
+      .getAllSync<Account>(
+        'SELECT id, name, type, initialBalance, currentBalance, color, currency, displayOrder, isArchived FROM accounts ORDER BY displayOrder ASC, name ASC',
+      )
+      .map((row) => ({ ...row, isArchived: Boolean(row.isArchived) }));
+    const categories = db
+      .getAllSync<Category>(
+        'SELECT id, name, type, icon, color, displayOrder, isArchived FROM categories ORDER BY displayOrder ASC, name ASC',
+      )
+      .map((row) => ({ ...row, isArchived: Boolean(row.isArchived) }));
 
     const twoMonthsAgo = new Date();
     twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);

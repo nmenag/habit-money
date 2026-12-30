@@ -174,6 +174,30 @@ describe('accountsSlice', () => {
       );
       expect(store.getState().accounts[0].currentBalance).toBe(800);
     });
+
+    it('preserves isArchived flag when editing an archived account', () => {
+      const archivedAcc: Account = {
+        id: 'acc1',
+        name: 'Old Card',
+        type: 'credit',
+        initialBalance: 0,
+        currentBalance: 0,
+        currency: 'USD',
+        displayOrder: 1,
+        isArchived: true,
+      };
+      mockDb.getFirstSync.mockReturnValueOnce(archivedAcc);
+      store.setState({ accounts: [archivedAcc] });
+
+      store.getState().editAccount({
+        ...archivedAcc,
+        name: 'Renamed Old Card',
+        isArchived: undefined,
+      });
+
+      expect(store.getState().accounts[0].name).toBe('Renamed Old Card');
+      expect(store.getState().accounts[0].isArchived).toBe(true);
+    });
   });
 
   describe('adjustAccountBalance', () => {
@@ -281,6 +305,54 @@ describe('accountsSlice', () => {
       );
       expect(list[0].displayOrder).toBe(0);
       expect(list[1].displayOrder).toBe(1);
+    });
+  });
+
+  describe('archiveAccount and unarchiveAccount', () => {
+    it('archives an account when more than one active account exists', () => {
+      store.setState({
+        accounts: [
+          { id: 'acc1', name: 'A1', type: 'cash', isArchived: false },
+          { id: 'acc2', name: 'A2', type: 'bank', isArchived: false },
+        ],
+      });
+
+      store.getState().archiveAccount('acc1');
+
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        'UPDATE accounts SET isArchived = 1 WHERE id = ?',
+        ['acc1'],
+      );
+      expect(store.getState().accounts[0].isArchived).toBe(true);
+      expect(store.getState().accounts[1].isArchived).toBe(false);
+    });
+
+    it('prevents archiving the last active account', () => {
+      store.setState({
+        accounts: [
+          { id: 'acc1', name: 'A1', type: 'cash', isArchived: false },
+          { id: 'acc2', name: 'A2', type: 'bank', isArchived: true },
+        ],
+      });
+
+      store.getState().archiveAccount('acc1');
+
+      expect(mockDb.runSync).not.toHaveBeenCalled();
+      expect(store.getState().accounts[0].isArchived).toBe(false);
+    });
+
+    it('unarchives an archived account', () => {
+      store.setState({
+        accounts: [{ id: 'acc1', name: 'A1', type: 'cash', isArchived: true }],
+      });
+
+      store.getState().unarchiveAccount('acc1');
+
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        'UPDATE accounts SET isArchived = 0 WHERE id = ?',
+        ['acc1'],
+      );
+      expect(store.getState().accounts[0].isArchived).toBe(false);
     });
   });
 });

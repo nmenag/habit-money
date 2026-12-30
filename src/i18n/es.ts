@@ -612,4 +612,16 @@ export const es = {
   totalIncome: 'Total Ingresos',
   netTotal: 'Total Neto',
   totalTransfers: 'Total Transferencias',
+  archived: 'Archivado',
+  archive: 'Archivar',
+  unarchive: 'Desarchivar',
+  archivedAccounts: 'Cuentas Archivadas',
+  archivedCategories: 'Categorías Archivadas',
+  archiveAccount: 'Archivar Cuenta',
+  archiveAccountConfirm:
+    '¿Archivar "{{name}}"? Se ocultará de las listas activas y nuevas transacciones, pero se conservará todo el historial.',
+  cannotArchiveLastAccount: 'Debes mantener al menos una cuenta activa.',
+  archiveCategory: 'Archivar Categoría',
+  archiveCategoryConfirm:
+    '¿Archivar "{{name}}"? Se ocultará al crear nuevas transacciones, pero las transacciones e informes existentes la conservarán.',
 };

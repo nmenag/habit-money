@@ -65,11 +65,11 @@ const recalculateAccountsInDb = (
     );
 
     const row = db.getFirstSync<Account>(
-      'SELECT id, name, type, initialBalance, currentBalance, color, currency, displayOrder FROM accounts WHERE id = ?',
+      'SELECT id, name, type, initialBalance, currentBalance, color, currency, displayOrder, isArchived FROM accounts WHERE id = ?',
       [accId],
     );
     if (row) {
-      updatedAccounts.push(row);
+      updatedAccounts.push({ ...row, isArchived: Boolean(row.isArchived) });
     }
   }
 

@@ -107,7 +107,7 @@ export const restoreFromJSON = async (
         db.execSync('DELETE FROM settings;');
 
         const insertAccount = db.prepareSync(
-          'INSERT INTO accounts (id, name, type, initialBalance, currentBalance, color, currency, displayOrder) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO accounts (id, name, type, initialBalance, currentBalance, color, currency, displayOrder, isArchived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         );
         try {
           accounts.forEach((a: any) =>
@@ -120,6 +120,7 @@ export const restoreFromJSON = async (
               a.color,
               a.currency || 'COP',
               a.displayOrder || 0,
+              a.isArchived ? 1 : 0,
             ]),
           );
         } finally {
@@ -127,7 +128,7 @@ export const restoreFromJSON = async (
         }
 
         const insertCategory = db.prepareSync(
-          'INSERT INTO categories (id, name, type, icon, color, displayOrder) VALUES (?, ?, ?, ?, ?, ?)',
+          'INSERT INTO categories (id, name, type, icon, color, displayOrder, isArchived) VALUES (?, ?, ?, ?, ?, ?, ?)',
         );
         try {
           categories.forEach((c: any) =>
@@ -138,6 +139,7 @@ export const restoreFromJSON = async (
               c.icon,
               c.color,
               c.displayOrder || 0,
+              c.isArchived ? 1 : 0,
             ]),
           );
         } finally {

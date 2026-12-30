@@ -33,24 +33,33 @@ export const CategoriesScreen = () => {
   const updateCategoriesOrder = useStore(
     (state) => state.updateCategoriesOrder,
   );
+  const unarchiveCategory = useStore((state) => state.unarchiveCategory);
   const { t, translateName } = useTranslation();
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);
   const [activeTab, setActiveTab] = useState<TransactionType>('expense');
+  const [showArchived, setShowArchived] = useState(false);
   const insets = useSafeAreaInsets();
 
   const expenseCount = useMemo(
-    () => categories.filter((c) => c.type === 'expense').length,
+    () =>
+      categories.filter((c) => !c.isArchived && c.type === 'expense').length,
     [categories],
   );
   const incomeCount = useMemo(
-    () => categories.filter((c) => c.type === 'income').length,
+    () => categories.filter((c) => !c.isArchived && c.type === 'income').length,
     [categories],
   );
 
   const filteredCategories = useMemo(() => {
     return categories
-      .filter((c) => c.type === activeTab)
+      .filter((c) => !c.isArchived && c.type === activeTab)
+      .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+  }, [categories, activeTab]);
+
+  const archivedCategoriesForTab = useMemo(() => {
+    return categories
+      .filter((c) => Boolean(c.isArchived) && c.type === activeTab)
       .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
   }, [categories, activeTab]);
 
@@ -358,7 +367,7 @@ export const CategoriesScreen = () => {
         renderItem={renderItem}
         onDragEnd={({ data }) => {
           const otherCategories = categories.filter(
-            (c) => c.type !== activeTab,
+            (c) => Boolean(c.isArchived) || c.type !== activeTab,
           );
           const newCategoriesList =
             activeTab === 'expense'
@@ -376,6 +385,151 @@ export const CategoriesScreen = () => {
           { paddingBottom: insets.bottom + 200 },
         ]}
         ListHeaderComponent={null}
+        ListFooterComponent={
+          archivedCategoriesForTab.length > 0 ? (
+            <View style={styles.archivedSection}>
+              <TouchableOpacity
+                onPress={() => setShowArchived((prev) => !prev)}
+                style={[
+                  styles.archivedToggle,
+                  {
+                    backgroundColor: theme.colors.surfaceVariant,
+                    borderColor: theme.colors.outlineVariant,
+                  },
+                ]}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showArchived }}
+                accessibilityLabel={`${t('archivedCategories')} (${archivedCategoriesForTab.length})`}
+              >
+                <View style={styles.archivedToggleLeft}>
+                  <Ionicons
+                    name="archive-outline"
+                    size={18}
+                    color={theme.colors.onSurfaceVariant}
+                    style={{ marginRight: 8 }}
+                  />
+                  <Text
+                    style={[
+                      styles.archivedToggleTitle,
+                      { color: theme.colors.onSurface },
+                    ]}
+                  >
+                    {t('archivedCategories')}
+                  </Text>
+                  <View
+                    style={[
+                      styles.archivedCountBadge,
+                      { backgroundColor: theme.colors.outlineVariant },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.archivedCountText,
+                        { color: theme.colors.onSurfaceVariant },
+                      ]}
+                    >
+                      {archivedCategoriesForTab.length}
+                    </Text>
+                  </View>
+                </View>
+                <Ionicons
+                  name={showArchived ? 'chevron-up' : 'chevron-down'}
+                  size={18}
+                  color={theme.colors.onSurfaceVariant}
+                />
+              </TouchableOpacity>
+
+              {showArchived &&
+                archivedCategoriesForTab.map((cat) => {
+                  const catColor = getReadableAccentColor(
+                    cat.color || theme.colors.primary,
+                    theme.colors.surface,
+                    theme.colors.onSurface,
+                  );
+                  return (
+                    <Card
+                      key={cat.id}
+                      style={[
+                        styles.archivedCard,
+                        {
+                          backgroundColor: theme.colors.surface,
+                          borderColor: theme.colors.outlineVariant,
+                        },
+                      ]}
+                      mode="contained"
+                      onPress={() =>
+                        safePush({
+                          pathname: '/add-category',
+                          params: { category: JSON.stringify(cat) },
+                        })
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel={`${translateName(cat.name)}, ${t('archived')}`}
+                    >
+                      <View style={styles.archivedRow}>
+                        <View
+                          style={[
+                            styles.archivedIconCircle,
+                            {
+                              backgroundColor: `${catColor}12`,
+                              borderColor: `${catColor}2B`,
+                            },
+                          ]}
+                        >
+                          <MaterialCommunityIcons
+                            name={getValidCategoryIcon(cat.icon) as any}
+                            size={18}
+                            color={catColor}
+                          />
+                        </View>
+                        <View style={styles.archivedMetaCol}>
+                          <Text
+                            style={[
+                              styles.categoryName,
+                              { color: theme.colors.onSurfaceVariant },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {translateName(cat.name)}
+                          </Text>
+                          <View
+                            style={[
+                              styles.archivedPill,
+                              { backgroundColor: theme.colors.surfaceVariant },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.archivedPillText,
+                                { color: theme.colors.onSurfaceVariant },
+                              ]}
+                            >
+                              {t('archived')}
+                            </Text>
+                          </View>
+                        </View>
+                        <TouchableOpacity
+                          onPress={() => unarchiveCategory(cat.id)}
+                          style={styles.unarchiveBtn}
+                          activeOpacity={0.7}
+                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${t('unarchive')} ${translateName(cat.name)}`}
+                        >
+                          <Ionicons
+                            name="arrow-undo-outline"
+                            size={20}
+                            color={theme.colors.primary}
+                          />
+                        </TouchableOpacity>
+                      </View>
+                    </Card>
+                  );
+                })}
+            </View>
+          ) : null
+        }
         ListEmptyComponent={
           <Animated.View entering={FadeIn.duration(400)} style={styles.empty}>
             <View
@@ -573,5 +727,82 @@ const defaultStyles = (theme: AppTheme) =>
       position: 'absolute',
       right: 16,
       borderRadius: 16,
+    },
+    archivedSection: {
+      marginTop: 12,
+      marginHorizontal: 16,
+      gap: 8,
+    },
+    archivedToggle: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      minHeight: 44,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: 12,
+      borderWidth: 1,
+    },
+    archivedToggleLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    archivedToggleTitle: {
+      fontSize: fontScale(13),
+      fontFamily: 'Inter-Medium',
+      fontWeight: '500',
+    },
+    archivedCountBadge: {
+      marginLeft: 8,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+      borderRadius: 10,
+    },
+    archivedCountText: {
+      fontSize: fontScale(11),
+      fontFamily: 'Inter-SemiBold',
+      fontWeight: '600',
+    },
+    archivedCard: {
+      borderRadius: theme.roundness || 12,
+      borderWidth: 1,
+      opacity: 0.78,
+    },
+    archivedRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+    },
+    archivedIconCircle: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      borderWidth: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: 12,
+    },
+    archivedMetaCol: {
+      flex: 1,
+      gap: 4,
+      marginRight: 8,
+    },
+    archivedPill: {
+      alignSelf: 'flex-start',
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 6,
+    },
+    archivedPillText: {
+      fontSize: fontScale(10),
+      fontFamily: 'Inter-Medium',
+      fontWeight: '500',
+    },
+    unarchiveBtn: {
+      width: 44,
+      height: 44,
+      justifyContent: 'center',
+      alignItems: 'center',
     },
   });

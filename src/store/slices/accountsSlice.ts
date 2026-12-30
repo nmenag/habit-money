@@ -20,6 +20,8 @@ export interface AccountsSlice {
     date?: string,
   ) => Transaction | null;
   deleteAccount: (id: string) => void;
+  archiveAccount: (id: string) => void;
+  unarchiveAccount: (id: string) => void;
   updateAccountsOrder: (accounts: Account[]) => void;
 }
 
@@ -86,6 +88,7 @@ export const createAccountsSlice: StateCreator<
           initialBalance: roundedInitial,
           currentBalance: roundedCurrent,
           displayOrder,
+          isArchived: Boolean(account.isArchived),
         },
       ],
     }));
@@ -97,12 +100,16 @@ export const createAccountsSlice: StateCreator<
     const roundedCurrent = roundCurrency(account.currentBalance ?? 0);
     const roundedInitial = roundCurrency(account.initialBalance ?? 0);
 
+    let preservedArchived = Boolean(account.isArchived);
+
     db.withTransactionSync(() => {
       const oldAccount =
         db.getFirstSync<Account>(
-          'SELECT id, name, type, initialBalance, currentBalance, color, currency, displayOrder FROM accounts WHERE id = ?',
+          'SELECT id, name, type, initialBalance, currentBalance, color, currency, displayOrder, isArchived FROM accounts WHERE id = ?',
           [account.id],
         ) || get().accounts.find((a) => a.id === account.id);
+
+      preservedArchived = Boolean(oldAccount?.isArchived ?? account.isArchived);
 
       const balanceDiff = oldAccount
         ? calculateAdjustmentDifference(
@@ -162,6 +169,7 @@ export const createAccountsSlice: StateCreator<
       ...account,
       initialBalance: roundedInitial,
       currentBalance: roundedCurrent,
+      isArchived: preservedArchived,
     };
 
     set((state) => ({
@@ -185,7 +193,7 @@ export const createAccountsSlice: StateCreator<
     const dbAccount =
       typeof db.getFirstSync === 'function'
         ? db.getFirstSync<Account>(
-            'SELECT id, name, type, initialBalance, currentBalance, color, currency, displayOrder FROM accounts WHERE id = ?',
+            'SELECT id, name, type, initialBalance, currentBalance, color, currency, displayOrder, isArchived FROM accounts WHERE id = ?',
             [accountId],
           )
         : null;
@@ -280,6 +288,31 @@ export const createAccountsSlice: StateCreator<
     if (typeof get().refreshAnalytics === 'function') {
       get().refreshAnalytics();
     }
+  },
+
+  archiveAccount: (id) => {
+    const activeAccounts = get().accounts.filter((a) => !a.isArchived);
+    if (activeAccounts.length <= 1 && activeAccounts[0]?.id === id) {
+      return;
+    }
+
+    const db = getDb();
+    db.runSync('UPDATE accounts SET isArchived = 1 WHERE id = ?', [id]);
+    set((state) => ({
+      accounts: state.accounts.map((a) =>
+        a.id === id ? { ...a, isArchived: true } : a,
+      ),
+    }));
+  },
+
+  unarchiveAccount: (id) => {
+    const db = getDb();
+    db.runSync('UPDATE accounts SET isArchived = 0 WHERE id = ?', [id]);
+    set((state) => ({
+      accounts: state.accounts.map((a) =>
+        a.id === id ? { ...a, isArchived: false } : a,
+      ),
+    }));
   },
 
   updateAccountsOrder: (accounts) => {

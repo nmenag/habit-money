@@ -86,6 +86,12 @@ export const AddBudgetScreen = () => {
     return categories.find((c) => c.id === selectedCategoryId);
   }, [categories, selectedCategoryId]);
 
+  const selectableCategories = useMemo(() => {
+    return categories.filter(
+      (c) => !c.isArchived || (isEditing && c.id === editingBudget?.categoryId),
+    );
+  }, [categories, isEditing, editingBudget?.categoryId]);
+
   const activeColors = useMemo(() => {
     return {
       bg: theme.dark ? '#2A1818' : '#FFF5F5',
@@ -520,7 +526,7 @@ export const AddBudgetScreen = () => {
             </Text>
           </TouchableOpacity>
 
-          {categories.map((cat) => {
+          {selectableCategories.map((cat) => {
             const isSelected = selectedCategoryId === cat.id;
             const catColor = cat.color || theme.colors.primary;
             return (
@@ -562,6 +568,7 @@ export const AddBudgetScreen = () => {
                   }}
                 >
                   {translateName(cat.name)}
+                  {cat.isArchived ? ` (${t('archived')})` : ''}
                 </Text>
               </TouchableOpacity>
             );
