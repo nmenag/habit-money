@@ -29,6 +29,7 @@ describe('AnalyticsManager', () => {
   };
 
   beforeEach(() => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 2, 15, 12, 0, 0));
     jest.clearAllMocks();
     mockDb = {
       getFirstAsync: jest.fn(),
@@ -61,6 +62,10 @@ describe('AnalyticsManager', () => {
     (InsightEngine.generateInsights as jest.Mock).mockReturnValue([
       { id: '1', title: 'Great saving' },
     ]);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it('generates full analytics report for current month range', async () => {
@@ -161,5 +166,115 @@ describe('AnalyticsManager', () => {
 
     expect(report.previousCategoryIncomes).toEqual([]);
     expect(AnalyticsService.getCategoryIncomes).not.toHaveBeenCalled();
+  });
+
+  it('uses cycle-to-date range for previousCalendarMonth and full cycle for previousCalendarMonthFull mid-cycle', async () => {
+    mockDb.getFirstAsync.mockResolvedValueOnce(null);
+
+    const report = await AnalyticsManager.generateFullReport(
+      'en',
+      mockDateRange,
+      1,
+    );
+
+    const calls = (AnalyticsService.getMonthlyMetrics as jest.Mock).mock.calls;
+    const prevCycleToDateCall = calls[3][0] as DateRange;
+    const prevFullCycleCall = calls[4][0] as DateRange;
+
+    expect(prevCycleToDateCall.startDate).toEqual(
+      new Date(2026, 1, 1, 0, 0, 0, 0),
+    );
+    expect(prevCycleToDateCall.endDate).toEqual(
+      new Date(2026, 1, 15, 23, 59, 59, 999),
+    );
+    expect(prevFullCycleCall.startDate).toEqual(
+      new Date(2026, 1, 1, 0, 0, 0, 0),
+    );
+    expect(prevFullCycleCall.endDate).toEqual(
+      new Date(2026, 1, 28, 23, 59, 59, 999),
+    );
+    expect(report.isCycleToDate).toBe(true);
+    expect(report.isEarlyCycle).toBe(false);
+    expect(report.comparisonMode).toBe('absolute');
+  });
+
+  it('clamps shorter previous month endDate when current cycle has more elapsed days (Mar 31 vs Feb)', async () => {
+    jest.setSystemTime(new Date(2026, 2, 31, 15, 0, 0));
+    mockDb.getFirstAsync.mockResolvedValueOnce(null);
+
+    await AnalyticsManager.generateFullReport('en', mockDateRange, 1);
+
+    const calls = (AnalyticsService.getMonthlyMetrics as jest.Mock).mock.calls;
+    const prevCycleToDateCall = calls[3][0] as DateRange;
+
+    expect(prevCycleToDateCall.startDate).toEqual(
+      new Date(2026, 1, 1, 0, 0, 0, 0),
+    );
+    expect(prevCycleToDateCall.endDate).toEqual(
+      new Date(2026, 1, 28, 23, 59, 59, 999),
+    );
+  });
+
+  it('sets isEarlyCycle and comparisonMode to none during first 3 days of cycle', async () => {
+    jest.setSystemTime(new Date(2026, 11, 30, 11, 46, 0));
+    mockDb.getFirstAsync.mockResolvedValueOnce(null);
+    const dec30Range: DateRange = {
+      type: 'month',
+      startDate: new Date(2026, 11, 30, 0, 0, 0, 0),
+      endDate: new Date(2027, 0, 29, 23, 59, 59, 999),
+    };
+
+    const report = await AnalyticsManager.generateFullReport(
+      'en',
+      dec30Range,
+      30,
+    );
+
+    expect(report.isCycleToDate).toBe(true);
+    expect(report.isEarlyCycle).toBe(true);
+    expect(report.comparisonMode).toBe('none');
+  });
+
+  it('sets isEarlyCycle and comparisonMode to none when current cycle expenses are 0', async () => {
+    mockDb.getFirstAsync.mockResolvedValueOnce(null);
+    (AnalyticsService.getMonthlyMetrics as jest.Mock)
+      .mockResolvedValueOnce({ ...dummyMetrics, expenses: 0, income: 10337905 })
+      .mockResolvedValueOnce({ ...dummyMetrics, expenses: 8378081 })
+      .mockResolvedValueOnce({ ...dummyMetrics, expenses: 0, income: 10337905 })
+      .mockResolvedValueOnce({ ...dummyMetrics, expenses: 4000000 })
+      .mockResolvedValueOnce({ ...dummyMetrics, expenses: 8378081 });
+
+    const report = await AnalyticsManager.generateFullReport(
+      'en',
+      mockDateRange,
+      1,
+    );
+
+    expect(report.isCycleToDate).toBe(true);
+    expect(report.isEarlyCycle).toBe(true);
+    expect(report.comparisonMode).toBe('none');
+    expect(report.hasComparisonData).toBe(true);
+  });
+
+  it('uses full-cycle comparison and reuses previousCalendarMonth for historical ranges', async () => {
+    const historicalRange: DateRange = {
+      type: 'custom',
+      startDate: new Date(2025, 0, 1),
+      endDate: new Date(2025, 0, 31),
+    };
+    mockDb.getFirstAsync.mockResolvedValueOnce(null);
+
+    const report = await AnalyticsManager.generateFullReport(
+      'en',
+      historicalRange,
+      1,
+    );
+
+    expect(report.isCycleToDate).toBe(false);
+    expect(report.isEarlyCycle).toBe(false);
+    expect(report.previousCalendarMonthFull).toEqual(
+      report.previousCalendarMonth,
+    );
+    expect(AnalyticsService.getMonthlyMetrics).toHaveBeenCalledTimes(4);
   });
 });

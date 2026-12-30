@@ -185,6 +185,8 @@ export const InsightsScreen = () => {
   const expenseGrowth = analyticsReport?.expenseGrowth ?? 0;
   const comparisonMode = analyticsReport?.comparisonMode ?? 'none';
   const absoluteDifference = analyticsReport?.absoluteDifference ?? 0;
+  const isCycleToDate = analyticsReport?.isCycleToDate ?? false;
+  const isEarlyCycle = analyticsReport?.isEarlyCycle ?? false;
 
   const rangeLabel = useMemo(() => {
     const { type, startDate, endDate } = selectedRange;
@@ -557,81 +559,135 @@ export const InsightsScreen = () => {
         </Text>
 
         {analyticsReport?.hasComparisonData ? (
-          <>
-            {memoizedBarChart}
-            <View style={styles.growthContainer}>
-              {comparisonMode === 'percentage' ? (
-                <>
-                  <Text
-                    style={[
-                      styles.growthValue,
-                      {
-                        color:
-                          expenseGrowth > 0
-                            ? theme.colors.error
-                            : theme.colors.income,
-                        fontFamily: 'Inter-SemiBold',
-                        fontWeight: '600',
-                        fontSize: 22,
-                      },
-                    ]}
-                  >
-                    {expenseGrowth > 0 ? '+' : ''}
-                    {expenseGrowth.toFixed(1)}%
-                  </Text>
-                  <Text
-                    style={[
-                      styles.subtext,
-                      {
-                        fontFamily: 'Inter-Regular',
-                        fontWeight: '400',
-                        fontSize: 12,
-                      },
-                    ]}
-                  >
-                    {t('comparedToLastMonth')}
-                  </Text>
-                </>
-              ) : comparisonMode === 'absolute' ? (
-                <Text
-                  style={{
-                    color:
-                      absoluteDifference > 0
-                        ? theme.colors.error
-                        : theme.colors.income,
-                    fontFamily: 'Inter-Medium',
-                    fontWeight: '500',
-                    fontSize: 14,
-                    textAlign: 'center',
-                    marginTop: 4,
-                  }}
-                >
-                  {absoluteDifference > 0
-                    ? t('spentMoreAbsolute' as any).replace(
-                        '{{amount}}',
-                        formatCurrency(absoluteDifference),
-                      )
-                    : t('spentLessAbsolute' as any).replace(
-                        '{{amount}}',
-                        formatCurrency(Math.abs(absoluteDifference)),
-                      )}
-                </Text>
-              ) : (
+          isEarlyCycle ? (
+            <View style={{ paddingVertical: 20, alignItems: 'center' }}>
+              <Ionicons
+                name="calendar-outline"
+                size={32}
+                color={theme.colors.outline}
+                style={{ marginBottom: 8 }}
+              />
+              <Text
+                style={{
+                  fontFamily: 'Inter-Medium',
+                  color: theme.colors.onSurfaceVariant,
+                  fontSize: 14,
+                  textAlign: 'center',
+                }}
+              >
+                {t('earlyCycleComparisonNotice')}
+              </Text>
+              <Text
+                style={{
+                  fontFamily: 'Inter-Regular',
+                  color: theme.colors.outline,
+                  fontSize: 12,
+                  textAlign: 'center',
+                  marginTop: 4,
+                }}
+              >
+                {t('earlyCycleComparisonSubtitle')}
+              </Text>
+            </View>
+          ) : (
+            <>
+              {isCycleToDate && (
                 <Text
                   style={{
                     color: theme.colors.onSurfaceVariant,
-                    fontFamily: 'Inter-Medium',
-                    fontWeight: '500',
-                    fontSize: 14,
-                    textAlign: 'center',
-                    marginTop: 4,
+                    fontFamily: 'Inter-Regular',
+                    fontSize: 12,
+                    marginBottom: 8,
                   }}
                 >
-                  {t('noComparisonAvailable' as any)}
+                  {t('barChartCycleToDateSubtitle')}
                 </Text>
               )}
-            </View>
-          </>
+              {memoizedBarChart}
+              <View style={styles.growthContainer}>
+                {comparisonMode === 'percentage' ? (
+                  <>
+                    <Text
+                      style={[
+                        styles.growthValue,
+                        {
+                          color:
+                            expenseGrowth > 0
+                              ? theme.colors.error
+                              : theme.colors.income,
+                          fontFamily: 'Inter-SemiBold',
+                          fontWeight: '600',
+                          fontSize: 22,
+                        },
+                      ]}
+                    >
+                      {expenseGrowth > 0 ? '+' : ''}
+                      {expenseGrowth.toFixed(1)}%
+                    </Text>
+                    <Text
+                      style={[
+                        styles.subtext,
+                        {
+                          fontFamily: 'Inter-Regular',
+                          fontWeight: '400',
+                          fontSize: 12,
+                        },
+                      ]}
+                    >
+                      {isCycleToDate
+                        ? t('comparedToSamePointLastMonth')
+                        : t('comparedToLastMonth')}
+                    </Text>
+                  </>
+                ) : comparisonMode === 'absolute' ? (
+                  <Text
+                    style={{
+                      color:
+                        absoluteDifference > 0
+                          ? theme.colors.error
+                          : theme.colors.income,
+                      fontFamily: 'Inter-Medium',
+                      fontWeight: '500',
+                      fontSize: 14,
+                      textAlign: 'center',
+                      marginTop: 4,
+                    }}
+                  >
+                    {absoluteDifference > 0
+                      ? t(
+                          isCycleToDate
+                            ? 'spentMoreCycleToDate'
+                            : 'spentMoreAbsolute',
+                        ).replace(
+                          '{{amount}}',
+                          formatCurrency(absoluteDifference),
+                        )
+                      : t(
+                          isCycleToDate
+                            ? 'spentLessCycleToDate'
+                            : 'spentLessAbsolute',
+                        ).replace(
+                          '{{amount}}',
+                          formatCurrency(Math.abs(absoluteDifference)),
+                        )}
+                  </Text>
+                ) : (
+                  <Text
+                    style={{
+                      color: theme.colors.onSurfaceVariant,
+                      fontFamily: 'Inter-Medium',
+                      fontWeight: '500',
+                      fontSize: 14,
+                      textAlign: 'center',
+                      marginTop: 4,
+                    }}
+                  >
+                    {t('noComparisonAvailable')}
+                  </Text>
+                )}
+              </View>
+            </>
+          )
         ) : (
           <View style={{ paddingVertical: 20, alignItems: 'center' }}>
             <Ionicons

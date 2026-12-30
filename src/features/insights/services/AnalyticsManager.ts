@@ -10,7 +10,121 @@ import { AnalyticsService } from './AnalyticsService';
 import { InsightEngine } from './InsightEngine';
 import { AnalyticsReport, CategoryExpense } from './types';
 
+const EARLY_CYCLE_DAYS = 3;
+const MS_PER_DAY = 1000 * 60 * 60 * 24;
+
+interface ComparisonRanges {
+  currentCalendarRange: DateRange;
+  previousCalendarRange: DateRange;
+  previousCalendarFullRange: DateRange;
+  isCycleToDate: boolean;
+  elapsedDays: number;
+}
+
+interface ComparisonState {
+  comparisonMode: 'percentage' | 'absolute' | 'none';
+  absoluteDifference: number;
+  isEarlyCycle: boolean;
+}
+
 export class AnalyticsManager {
+  private static resolveComparisonRanges(
+    range: DateRange,
+    cycleStartDay: number,
+    now: Date,
+  ): ComparisonRanges {
+    const start = new Date(range.startDate);
+    const isCurrentMonthOrRolling =
+      range.type === 'month' ||
+      range.type === 'last30Days' ||
+      (start.getTime() <= now.getTime() &&
+        new Date(range.endDate).getTime() >= now.getTime());
+
+    if (isCurrentMonthOrRolling) {
+      const currCycle = getMonthRange(cycleStartDay, now);
+      const prevCycle = getLastMonthRange(cycleStartDay, now);
+      const elapsedMs = Math.max(
+        0,
+        now.getTime() - currCycle.startDate.getTime(),
+      );
+      const elapsedDays = Math.floor(elapsedMs / MS_PER_DAY) + 1;
+      const prevMatchedDayEnd = new Date(
+        prevCycle.startDate.getFullYear(),
+        prevCycle.startDate.getMonth(),
+        prevCycle.startDate.getDate() + (elapsedDays - 1),
+        23,
+        59,
+        59,
+        999,
+      );
+      const clampedPrevEndMs = Math.min(
+        prevMatchedDayEnd.getTime(),
+        prevCycle.endDate.getTime(),
+      );
+      return {
+        currentCalendarRange: {
+          type: 'custom',
+          startDate: currCycle.startDate,
+          endDate: now,
+        },
+        previousCalendarRange: {
+          type: 'custom',
+          startDate: prevCycle.startDate,
+          endDate: new Date(clampedPrevEndMs),
+        },
+        previousCalendarFullRange: {
+          type: 'custom',
+          startDate: prevCycle.startDate,
+          endDate: prevCycle.endDate,
+        },
+        isCycleToDate: true,
+        elapsedDays,
+      };
+    }
+
+    const targetCycle = getMonthRange(cycleStartDay, start);
+    const prevCycle = getLastMonthRange(cycleStartDay, start);
+    const previousCalendarRange: DateRange = {
+      type: 'custom',
+      startDate: prevCycle.startDate,
+      endDate: prevCycle.endDate,
+    };
+
+    return {
+      currentCalendarRange: {
+        type: 'custom',
+        startDate: targetCycle.startDate,
+        endDate: targetCycle.endDate,
+      },
+      previousCalendarRange,
+      previousCalendarFullRange: previousCalendarRange,
+      isCycleToDate: false,
+      elapsedDays: 0,
+    };
+  }
+
+  private static resolveComparisonState(
+    currentExpenses: number,
+    previousExpenses: number,
+    isCycleToDate: boolean,
+    elapsedDays: number,
+  ): ComparisonState {
+    const isEarlyCycle =
+      isCycleToDate &&
+      (elapsedDays <= EARLY_CYCLE_DAYS || currentExpenses === 0);
+    const absoluteDifference = currentExpenses - previousExpenses;
+    const comparisonMode =
+      isEarlyCycle || (previousExpenses === 0 && currentExpenses === 0)
+        ? 'none'
+        : 'absolute';
+
+    return {
+      comparisonMode,
+      absoluteDifference,
+      isEarlyCycle,
+    };
+  }
+
   static async generateFullReport(
     language: Language,
     range: DateRange,
@@ -41,51 +155,23 @@ export class AnalyticsManager {
         await AnalyticsService.getCategoryIncomes(prevRange);
     }
 
-    const start = new Date(range.startDate);
     const now = new Date();
-
-    let currentCalendarRange: DateRange;
-    let previousCalendarRange: DateRange;
-
-    const isCurrentMonthOrRolling =
-      range.type === 'month' ||
-      range.type === 'last30Days' ||
-      (start.getTime() <= now.getTime() &&
-        new Date(range.endDate).getTime() >= now.getTime());
-
-    if (isCurrentMonthOrRolling) {
-      const currCycle = getMonthRange(cycleStartDay, now);
-      const prevCycle = getLastMonthRange(cycleStartDay, now);
-      currentCalendarRange = {
-        type: 'custom',
-        startDate: currCycle.startDate,
-        endDate: now,
-      };
-      previousCalendarRange = {
-        type: 'custom',
-        startDate: prevCycle.startDate,
-        endDate: prevCycle.endDate,
-      };
-    } else {
-      const targetCycle = getMonthRange(cycleStartDay, start);
-      const prevCycle = getLastMonthRange(cycleStartDay, start);
-      currentCalendarRange = {
-        type: 'custom',
-        startDate: targetCycle.startDate,
-        endDate: targetCycle.endDate,
-      };
-      previousCalendarRange = {
-        type: 'custom',
-        startDate: prevCycle.startDate,
-        endDate: prevCycle.endDate,
-      };
-    }
+    const {
+      currentCalendarRange,
+      previousCalendarRange,
+      previousCalendarFullRange,
+      isCycleToDate,
+      elapsedDays,
+    } = this.resolveComparisonRanges(range, cycleStartDay, now);
 
     const currentCalendarMonth =
       await AnalyticsService.getMonthlyMetrics(currentCalendarRange);
     const previousCalendarMonth = await AnalyticsService.getMonthlyMetrics(
       previousCalendarRange,
     );
+    const previousCalendarMonthFull = isCycleToDate
+      ? await AnalyticsService.getMonthlyMetrics(previousCalendarFullRange)
+      : previousCalendarMonth;
 
     const db = getDb();
     const oldestTx = await db.getFirstAsync<{ date: string }>(
@@ -95,31 +181,30 @@ export class AnalyticsManager {
     if (oldestTx && oldestTx.date) {
       const firstDate = new Date(oldestTx.date);
       const daysSinceFirst = Math.floor(
-        (now.getTime() - firstDate.getTime()) / (1000 * 60 * 60 * 24),
+        (now.getTime() - firstDate.getTime()) / MS_PER_DAY,
       );
       hasEnoughHistory = daysSinceFirst >= 60;
     }
 
-    let expenseGrowth = 0;
-    let comparisonMode: 'percentage' | 'absolute' | 'none' = 'absolute';
-    let absoluteDifference =
-      currentCalendarMonth.expenses - previousCalendarMonth.expenses;
-
-    if (
-      previousCalendarMonth.expenses === 0 &&
-      currentCalendarMonth.expenses === 0
-    ) {
-      comparisonMode = 'none';
-    }
+    const expenseGrowth = 0;
+    const { comparisonMode, absoluteDifference, isEarlyCycle } =
+      this.resolveComparisonState(
+        currentCalendarMonth.expenses,
+        previousCalendarMonth.expenses,
+        isCycleToDate,
+        elapsedDays,
+      );
 
     const hasComparisonData =
-      previousCalendarMonth.expenses > 0 || previousCalendarMonth.income > 0;
+      previousCalendarMonthFull.expenses > 0 ||
+      previousCalendarMonthFull.income > 0;
 
     const report: AnalyticsReport = {
       currentMonth,
       previousMonth,
       currentCalendarMonth,
       previousCalendarMonth,
+      previousCalendarMonthFull,
       categoryExpenses,
       previousCategoryExpenses,
       previousCategoryIncomes,
@@ -130,6 +215,8 @@ export class AnalyticsManager {
       hasComparisonData,
       comparisonMode,
       absoluteDifference,
+      isCycleToDate,
+      isEarlyCycle,
       insights: [],
     };
 

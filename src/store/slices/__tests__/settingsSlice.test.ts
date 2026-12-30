@@ -6,6 +6,7 @@ import { AppLockService } from '../../../services/AppLockService';
 import { interstitialManager } from '../../../ads/InterstitialManager';
 import { triggerWidgetUpdate } from '../../../utils/widgetUpdater';
 import { AnalyticsManager } from '../../../features/insights/services/AnalyticsManager';
+import { useFilterStore } from '../../useFilterStore';
 
 jest.mock('../../useFilterStore', () => ({
   useFilterStore: {
@@ -461,6 +462,71 @@ describe('settingsSlice', () => {
         'refreshAnalytics Error:',
         expect.any(Error),
       );
+    });
+
+    it('uses current cycle month range for dashboardReport when current cycle has transactions even if active filter is allTime', async () => {
+      jest.setSystemTime(new Date(2026, 11, 30, 12, 0, 0));
+      store.setState({
+        cycleStartDay: 30,
+        transactions: [
+          {
+            id: 'tx-1',
+            type: 'income',
+            amount: 10377905,
+            date: '2026-12-30T10:15:34.833',
+            note: '',
+            accountId: '1',
+            categoryId: '7',
+          },
+        ],
+      });
+      (useFilterStore.getState as jest.Mock).mockReturnValue({
+        selectedRange: {
+          type: 'allTime',
+          startDate: new Date(0),
+          endDate: new Date(8640000000000000),
+        },
+        isDefaultFilter: false,
+        setDefaultFilter: jest.fn(),
+        updateCycleStartDay: jest.fn(),
+      });
+
+      store.getState().refreshAnalytics();
+      await jest.advanceTimersByTimeAsync(500);
+
+      expect(AnalyticsManager.generateFullReport).toHaveBeenCalledTimes(2);
+      const dashboardCall = (AnalyticsManager.generateFullReport as jest.Mock)
+        .mock.calls[1];
+      expect(dashboardCall[1].type).toBe('month');
+      expect(dashboardCall[1].startDate).toEqual(
+        new Date(2026, 11, 30, 0, 0, 0, 0),
+      );
+    });
+
+    it('falls back to last30Days range for dashboardReport when current cycle has no transactions', async () => {
+      jest.setSystemTime(new Date(2026, 11, 30, 12, 0, 0));
+      store.setState({
+        cycleStartDay: 30,
+        transactions: [],
+      });
+      (useFilterStore.getState as jest.Mock).mockReturnValue({
+        selectedRange: {
+          type: 'allTime',
+          startDate: new Date(0),
+          endDate: new Date(8640000000000000),
+        },
+        isDefaultFilter: false,
+        setDefaultFilter: jest.fn(),
+        updateCycleStartDay: jest.fn(),
+      });
+
+      store.getState().refreshAnalytics();
+      await jest.advanceTimersByTimeAsync(500);
+
+      expect(AnalyticsManager.generateFullReport).toHaveBeenCalledTimes(2);
+      const dashboardCall = (AnalyticsManager.generateFullReport as jest.Mock)
+        .mock.calls[1];
+      expect(dashboardCall[1].type).toBe('last30Days');
     });
   });
 });

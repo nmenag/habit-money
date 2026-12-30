@@ -148,6 +148,10 @@ export const DashboardScreen = React.memo(() => {
     const topCatPercent =
       monthlyExpenses > 0 ? (topCatAmount / monthlyExpenses) * 100 : 0;
 
+    const categoryInsight = dashboardReport.insights.find(
+      (i) => i.id === 'top-category' || i.id === 'category-growth',
+    );
+
     return {
       monthlyIncome,
       monthlyExpenses,
@@ -163,7 +167,7 @@ export const DashboardScreen = React.memo(() => {
       totalBalance,
       ratio,
       hasCurrentMonthData,
-      insightMessage: dashboardReport.insights[0]?.message,
+      insightMessage: categoryInsight?.message,
       budgetedExpensesSum,
       unbudgetedExpensesSum,
     };
@@ -197,7 +201,7 @@ export const DashboardScreen = React.memo(() => {
       ...financialData,
       progressColor,
       progressMessage,
-      insight: insightMessage || t('insightKeepGoing'),
+      insight: insightMessage,
     };
   }, [financialData, theme, t]);
 
@@ -763,8 +767,7 @@ export const DashboardScreen = React.memo(() => {
     </Animated.View>
   );
 
-  // Financial Insight Section
-  const insightSection = (
+  const insightSection = data.insight ? (
     <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(180)}>
       <Card
         style={[
@@ -808,7 +811,7 @@ export const DashboardScreen = React.memo(() => {
         </Card.Content>
       </Card>
     </Animated.View>
-  );
+  ) : null;
 
   // Recent Transactions Section
   const recentTransactionsSection = (

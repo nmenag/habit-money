@@ -25,10 +25,13 @@ export class InsightEngine {
       if (report.comparisonMode === 'percentage') {
         const growth = report.expenseGrowth;
         if (growth > 10) {
+          const messageTemplate = report.isCycleToDate
+            ? t.insightSpentMoreCycleToDate
+            : t.insightSpentMoreThanLastMonth;
           insights.push({
             id: 'monthly-comparison-warning',
             title: t.insightMonthlyComparisonTitle,
-            message: t.insightSpentMoreThanLastMonth.replace(
+            message: messageTemplate.replace(
               '{{percentage}}',
               growth.toFixed(0),
             ),
@@ -37,10 +40,13 @@ export class InsightEngine {
             timestamp: getLocalISOString(),
           });
         } else if (growth < 0) {
+          const messageTemplate = report.isCycleToDate
+            ? t.insightSpentLessCycleToDate
+            : t.insightSpentLessThanLastMonth;
           insights.push({
             id: 'monthly-comparison-positive',
             title: t.insightMonthlyComparisonTitle,
-            message: t.insightSpentLessThanLastMonth.replace(
+            message: messageTemplate.replace(
               '{{percentage}}',
               Math.abs(growth).toFixed(0),
             ),
@@ -51,10 +57,13 @@ export class InsightEngine {
         }
       } else if (report.comparisonMode === 'absolute') {
         if (report.absoluteDifference > 0) {
+          const messageTemplate = report.isCycleToDate
+            ? t.spentMoreCycleToDate
+            : t.spentMoreAbsolute;
           insights.push({
             id: 'monthly-comparison-warning-abs',
             title: t.insightMonthlyComparisonTitle,
-            message: (t as any).spentMoreAbsolute.replace(
+            message: messageTemplate.replace(
               '{{amount}}',
               formatCurrency(report.absoluteDifference),
             ),
@@ -63,10 +72,13 @@ export class InsightEngine {
             timestamp: getLocalISOString(),
           });
         } else if (report.absoluteDifference < 0) {
+          const messageTemplate = report.isCycleToDate
+            ? t.spentLessCycleToDate
+            : t.spentLessAbsolute;
           insights.push({
             id: 'monthly-comparison-positive-abs',
             title: t.insightMonthlyComparisonTitle,
-            message: (t as any).spentLessAbsolute.replace(
+            message: messageTemplate.replace(
               '{{amount}}',
               formatCurrency(Math.abs(report.absoluteDifference)),
             ),
@@ -78,7 +90,7 @@ export class InsightEngine {
       }
     }
 
-    if (categoryExpenses.length > 0) {
+    if (categoryExpenses.length > 1) {
       const topCat = categoryExpenses[0];
       const translatedName = getTranslatedName(topCat.categoryName, language);
       insights.push({
@@ -135,7 +147,7 @@ export class InsightEngine {
     }
 
     if (currentMonth.income > 0 || currentMonth.expenses > 0) {
-      if (currentMonth.income > currentMonth.expenses) {
+      if (!report.isEarlyCycle && currentMonth.income > currentMonth.expenses) {
         insights.push({
           id: 'balance-positive',
           title: t.insightBalancePositiveTitle,
@@ -169,7 +181,7 @@ export class InsightEngine {
       0,
     ).getDate();
 
-    const prevCalendarExpenses = report.previousCalendarMonth.expenses;
+    const prevCalendarExpenses = report.previousCalendarMonthFull.expenses;
     const prevDailyRate =
       prevCalendarExpenses > 0 ? prevCalendarExpenses / daysInPrevMonth : 0;
     const currentDailyRate =

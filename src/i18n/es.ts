@@ -282,16 +282,31 @@ export const es = {
   spendingFrequencyTitle: 'Frecuencia de Gastos',
   recommendationSavings: 'Recomendación: Mantener por encima del 20%',
   comparedToLastMonth: 'Comparado con el mes pasado',
+  comparedToSamePointLastMonth: 'Comparado con el mismo punto del mes pasado',
   daysLabel: 'días',
   daysSpentMoney: 'Días que gastaste dinero este mes',
   spentMoreAbsolute: 'Gastaste {{amount}} más que el mes pasado',
   spentLessAbsolute: 'Gastaste {{amount}} menos que el mes pasado',
+  spentMoreCycleToDate:
+    'Gastaste {{amount}} más vs. el mismo punto del mes pasado',
+  spentLessCycleToDate:
+    'Gastaste {{amount}} menos vs. el mismo punto del mes pasado',
   noComparisonAvailable: 'Comparación no disponible aún',
+  earlyCycleComparisonNotice:
+    'Nuevo ciclo iniciado — la comparación aparecerá a medida que registres gastos',
+  earlyCycleComparisonSubtitle:
+    'La comparación aparece a partir del día 4 cuando tengas gastos, para que los primeros días del ciclo no distorsionen la tendencia.',
+  barChartCycleToDateSubtitle:
+    'Mismo punto del ciclo anterior vs. ciclo actual hasta hoy',
   insightMonthlyComparisonTitle: 'Comparación Mensual',
   insightSpentMoreThanLastMonth:
     'Gastaste un {{percentage}}% más que el mes pasado',
   insightSpentLessThanLastMonth:
     '¡Buen trabajo! Gastaste un {{percentage}}% menos que el mes pasado',
+  insightSpentMoreCycleToDate:
+    'Gastaste un {{percentage}}% más vs. el mismo punto del mes pasado',
+  insightSpentLessCycleToDate:
+    '¡Buen trabajo! Gastaste un {{percentage}}% menos vs. el mismo punto del mes pasado',
   insightTopCategoryTitle: 'Categoría Top',
   insightTopCategoryMessage:
     'El {{percentage}}% de tus gastos es en {{category}}',
