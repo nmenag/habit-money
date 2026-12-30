@@ -64,6 +64,10 @@ describe('InsightEngine', () => {
     absoluteDifference: 0,
     isCycleToDate: false,
     isEarlyCycle: false,
+    cycleElapsedDays: 15,
+    cycleTotalDays: 31,
+    previousCycleTotalDays: 30,
+    currentCycleSpendingDays: 5,
     insights: [],
   });
 
@@ -287,8 +291,13 @@ describe('InsightEngine', () => {
   });
 
   describe('spending projection', () => {
-    it('generates projection insight with previous month historical blend', () => {
+    it('generates projection insight with previous cycle historical blend using cycle days', () => {
+      jest.useFakeTimers().setSystemTime(new Date(2026, 11, 30, 12, 0, 0));
       const report = createBaseReport();
+      report.cycleElapsedDays = 10;
+      report.cycleTotalDays = 31;
+      report.previousCycleTotalDays = 30;
+      report.currentCycleSpendingDays = 4;
       report.currentCalendarMonth.expenses = 3000;
       report.previousCalendarMonth.expenses = 1000;
       report.previousCalendarMonthFull.expenses = 6000;
@@ -309,12 +318,29 @@ describe('InsightEngine', () => {
       expect(projection).toBeDefined();
     });
 
-    it('does not generate projection when currentDay < 7 and no previous data', () => {
-      // Set date to 3rd day of the month
-      jest.useFakeTimers().setSystemTime(new Date(2026, 4, 3, 12, 0, 0));
+    it('does not generate projection when cycleElapsedDays < 7 even if previous cycle data exists', () => {
+      jest.useFakeTimers().setSystemTime(new Date(2026, 11, 30, 12, 0, 0));
       const report = createBaseReport();
-      report.currentCalendarMonth.expenses = 500;
-      report.previousCalendarMonthFull.expenses = 0;
+      report.isEarlyCycle = true;
+      report.cycleElapsedDays = 1;
+      report.cycleTotalDays = 31;
+      report.previousCycleTotalDays = 30;
+      report.currentCycleSpendingDays = 1;
+      report.currentCalendarMonth.expenses = 44600;
+      report.previousCalendarMonthFull.expenses = 8378081;
+
+      const insights = InsightEngine.generateInsights(report, 'en');
+      expect(insights.some((i) => i.id === 'spending-projection')).toBe(false);
+    });
+
+    it('does not generate projection when currentCycleSpendingDays < 3 even if cycleElapsedDays >= 7', () => {
+      const report = createBaseReport();
+      report.cycleElapsedDays = 10;
+      report.cycleTotalDays = 31;
+      report.previousCycleTotalDays = 30;
+      report.currentCycleSpendingDays = 2;
+      report.currentCalendarMonth.expenses = 44600;
+      report.previousCalendarMonthFull.expenses = 8378081;
 
       const insights = InsightEngine.generateInsights(report, 'en');
       expect(insights.some((i) => i.id === 'spending-projection')).toBe(false);

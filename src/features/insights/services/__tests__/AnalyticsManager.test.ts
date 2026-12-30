@@ -196,6 +196,10 @@ describe('AnalyticsManager', () => {
     expect(report.isCycleToDate).toBe(true);
     expect(report.isEarlyCycle).toBe(false);
     expect(report.comparisonMode).toBe('absolute');
+    expect(report.cycleElapsedDays).toBe(15);
+    expect(report.cycleTotalDays).toBe(31);
+    expect(report.previousCycleTotalDays).toBe(28);
+    expect(report.currentCycleSpendingDays).toBe(12);
   });
 
   it('clamps shorter previous month endDate when current cycle has more elapsed days (Mar 31 vs Feb)', async () => {
@@ -233,6 +237,9 @@ describe('AnalyticsManager', () => {
     expect(report.isCycleToDate).toBe(true);
     expect(report.isEarlyCycle).toBe(true);
     expect(report.comparisonMode).toBe('none');
+    expect(report.cycleElapsedDays).toBe(1);
+    expect(report.cycleTotalDays).toBe(31);
+    expect(report.previousCycleTotalDays).toBe(30);
   });
 
   it('sets isEarlyCycle and comparisonMode to none when current cycle expenses are 0', async () => {

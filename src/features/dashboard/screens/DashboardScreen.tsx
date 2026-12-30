@@ -167,6 +167,7 @@ export const DashboardScreen = React.memo(() => {
       totalBalance,
       ratio,
       hasCurrentMonthData,
+      activeRangeStartTime: activeRange.startDate.getTime(),
       insightMessage: categoryInsight?.message,
       budgetedExpensesSum,
       unbudgetedExpensesSum,
@@ -846,6 +847,9 @@ export const DashboardScreen = React.memo(() => {
                 ? signedAdjAmount >= 0
                 : tr.type === 'income';
               const displayAmount = Math.abs(tr.amount);
+              const isPreviousCycle =
+                data.hasCurrentMonthData &&
+                new Date(tr.date).getTime() < data.activeRangeStartTime;
               const accentColor =
                 tr.type === 'transfer'
                   ? theme.colors.transfer
@@ -921,6 +925,7 @@ export const DashboardScreen = React.memo(() => {
                         {format(parseISO(tr.date), 'MMM dd, yyyy', {
                           locale: language === 'es' ? esLocale : enUS,
                         })}
+                        {isPreviousCycle ? ` · ${t('previousCycle')}` : ''}
                       </Text>
                     </View>
                     <Text

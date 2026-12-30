@@ -19,6 +19,8 @@ interface ComparisonRanges {
   previousCalendarFullRange: DateRange;
   isCycleToDate: boolean;
   elapsedDays: number;
+  cycleTotalDays: number;
+  previousCycleTotalDays: number;
 }
 
 interface ComparisonState {
@@ -28,6 +30,13 @@ interface ComparisonState {
 }
 
 export class AnalyticsManager {
+  private static countDaysInclusive(startDate: Date, endDate: Date): number {
+    return Math.max(
+      1,
+      Math.round((endDate.getTime() - startDate.getTime() + 1) / MS_PER_DAY),
+    );
+  }
+
   private static resolveComparisonRanges(
     range: DateRange,
     cycleStartDay: number,
@@ -43,11 +52,22 @@ export class AnalyticsManager {
     if (isCurrentMonthOrRolling) {
       const currCycle = getMonthRange(cycleStartDay, now);
       const prevCycle = getLastMonthRange(cycleStartDay, now);
+      const cycleTotalDays = this.countDaysInclusive(
+        currCycle.startDate,
+        currCycle.endDate,
+      );
+      const previousCycleTotalDays = this.countDaysInclusive(
+        prevCycle.startDate,
+        prevCycle.endDate,
+      );
       const elapsedMs = Math.max(
         0,
         now.getTime() - currCycle.startDate.getTime(),
       );
-      const elapsedDays = Math.floor(elapsedMs / MS_PER_DAY) + 1;
+      const elapsedDays = Math.min(
+        Math.floor(elapsedMs / MS_PER_DAY) + 1,
+        cycleTotalDays,
+      );
       const prevMatchedDayEnd = new Date(
         prevCycle.startDate.getFullYear(),
         prevCycle.startDate.getMonth(),
@@ -79,11 +99,21 @@ export class AnalyticsManager {
         },
         isCycleToDate: true,
         elapsedDays,
+        cycleTotalDays,
+        previousCycleTotalDays,
       };
     }
 
     const targetCycle = getMonthRange(cycleStartDay, start);
     const prevCycle = getLastMonthRange(cycleStartDay, start);
+    const cycleTotalDays = this.countDaysInclusive(
+      targetCycle.startDate,
+      targetCycle.endDate,
+    );
+    const previousCycleTotalDays = this.countDaysInclusive(
+      prevCycle.startDate,
+      prevCycle.endDate,
+    );
     const previousCalendarRange: DateRange = {
       type: 'custom',
       startDate: prevCycle.startDate,
@@ -99,7 +129,9 @@ export class AnalyticsManager {
       previousCalendarRange,
       previousCalendarFullRange: previousCalendarRange,
       isCycleToDate: false,
-      elapsedDays: 0,
+      elapsedDays: cycleTotalDays,
+      cycleTotalDays,
+      previousCycleTotalDays,
     };
   }
 
@@ -162,6 +194,8 @@ export class AnalyticsManager {
       previousCalendarFullRange,
       isCycleToDate,
       elapsedDays,
+      cycleTotalDays,
+      previousCycleTotalDays,
     } = this.resolveComparisonRanges(range, cycleStartDay, now);
 
     const currentCalendarMonth =
@@ -172,6 +206,8 @@ export class AnalyticsManager {
     const previousCalendarMonthFull = isCycleToDate
       ? await AnalyticsService.getMonthlyMetrics(previousCalendarFullRange)
       : previousCalendarMonth;
+    const currentCycleSpendingDays =
+      await AnalyticsService.getSpendingDays(currentCalendarRange);
 
     const db = getDb();
     const oldestTx = await db.getFirstAsync<{ date: string }>(
@@ -217,6 +253,10 @@ export class AnalyticsManager {
       absoluteDifference,
       isCycleToDate,
       isEarlyCycle,
+      cycleElapsedDays: elapsedDays,
+      cycleTotalDays,
+      previousCycleTotalDays,
+      currentCycleSpendingDays,
       insights: [],
     };
 

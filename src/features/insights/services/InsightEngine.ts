@@ -8,6 +8,9 @@ import { formatCurrency } from '../../../utils/formatters';
 import { getLocalISOString } from '../../../utils/dateUtils';
 import { calculateCategoryGrowth } from '../../../utils/categoryGrowth';
 
+const MIN_PROJECTION_CYCLE_DAYS = 7;
+const MIN_PROJECTION_SPENDING_DAYS = 3;
+
 export class InsightEngine {
   static generateInsights(
     report: AnalyticsReport,
@@ -168,38 +171,34 @@ export class InsightEngine {
       }
     }
 
-    const now = new Date();
-    const currentDay = now.getDate();
-    const daysInMonth = new Date(
-      now.getFullYear(),
-      now.getMonth() + 1,
-      0,
-    ).getDate();
-    const daysInPrevMonth = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      0,
-    ).getDate();
+    const currentDay = report.cycleElapsedDays;
+    const daysInCycle = report.cycleTotalDays;
+    const daysInPrevCycle = report.previousCycleTotalDays;
 
     const prevCalendarExpenses = report.previousCalendarMonthFull.expenses;
     const prevDailyRate =
-      prevCalendarExpenses > 0 ? prevCalendarExpenses / daysInPrevMonth : 0;
+      prevCalendarExpenses > 0 && daysInPrevCycle > 0
+        ? prevCalendarExpenses / daysInPrevCycle
+        : 0;
     const currentDailyRate =
       currentDay > 0 ? currentMonth.expenses / currentDay : 0;
 
-    const hasEnoughCurrentData = currentDay >= 7;
+    const hasEnoughCurrentData =
+      !report.isEarlyCycle &&
+      currentDay >= MIN_PROJECTION_CYCLE_DAYS &&
+      report.currentCycleSpendingDays >= MIN_PROJECTION_SPENDING_DAYS;
     const hasPrevData = prevDailyRate > 0;
     const hasCurrentData = currentMonth.expenses > 0;
 
-    if (hasCurrentData && (hasEnoughCurrentData || hasPrevData)) {
-      const currentWeight = Math.min(currentDay / daysInMonth, 1);
+    if (hasCurrentData && hasEnoughCurrentData && daysInCycle > 0) {
+      const currentWeight = Math.min(currentDay / daysInCycle, 1);
       const prevWeight = 1 - currentWeight;
 
       const blendedDailyRate = hasPrevData
         ? currentDailyRate * currentWeight + prevDailyRate * prevWeight
         : currentDailyRate;
 
-      const projection = blendedDailyRate * daysInMonth;
+      const projection = blendedDailyRate * daysInCycle;
 
       insights.push({
         id: 'spending-projection',

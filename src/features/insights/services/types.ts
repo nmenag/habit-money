@@ -56,5 +56,9 @@ export interface AnalyticsReport {
   absoluteDifference: number;
   isCycleToDate: boolean;
   isEarlyCycle: boolean;
+  cycleElapsedDays: number;
+  cycleTotalDays: number;
+  previousCycleTotalDays: number;
+  currentCycleSpendingDays: number;
   insights: Insight[];
 }

@@ -20,6 +20,7 @@ export const es = {
   monthlyIncome: 'Ingresos Mensuales',
   monthlyExpenses: 'Gastos Mensuales',
   previousMonth: 'Mes Ant.',
+  previousCycle: 'Ciclo anterior',
   currentMonth: 'Este Mes',
   recentTransactions: 'Transacciones Recientes',
   noRecentTransactions: 'Sin transacciones recientes',
