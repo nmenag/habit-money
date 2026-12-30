@@ -24,6 +24,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { BannerAdComponent } from '../../../shared/components/BannerAdComponent';
+import { CloudBackupSection } from '../../backup/components/CloudBackupSection';
 import { NotificationService } from '../../../services/NotificationService';
 import { ReviewManager } from '../../../services/ReviewManager';
 import { useStore, useTranslation } from '../../../store/useStore';
@@ -738,6 +739,8 @@ export const SettingsScreen = () => {
             </Animated.View>
           </View>
         </View>
+
+        <CloudBackupSection />
 
         <View style={styles.section}>
           <Text

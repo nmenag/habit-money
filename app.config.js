@@ -59,6 +59,30 @@ const getAdaptiveForeground = () => {
   return './assets/images/android-icon-foreground.png';
 };
 
+const getGoogleReversedSchemes = () => {
+  const schemes = new Set();
+  const explicitIosScheme = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME;
+  if (explicitIosScheme) {
+    schemes.add(explicitIosScheme);
+  }
+  const clientIds = [
+    process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID,
+    process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
+  ].filter(Boolean);
+  for (const clientId of clientIds) {
+    const suffix = '.apps.googleusercontent.com';
+    if (clientId.endsWith(suffix)) {
+      const prefix = clientId.slice(0, -suffix.length);
+      if (prefix) {
+        schemes.add(`com.googleusercontent.apps.${prefix}`);
+      }
+    }
+  }
+  return Array.from(schemes);
+};
+
+const googleReversedSchemes = getGoogleReversedSchemes();
+
 module.exports = {
   expo: {
     name: getAppName(),
@@ -66,7 +90,10 @@ module.exports = {
     version: packageJson.version,
     orientation: 'default',
     icon: getIcon(),
-    scheme: 'habitmoney',
+    scheme:
+      googleReversedSchemes.length > 0
+        ? ['habitmoney', ...googleReversedSchemes]
+        : 'habitmoney',
     userInterfaceStyle: 'automatic',
     newArchEnabled: true,
     jsEngine: 'hermes',
@@ -139,6 +166,7 @@ module.exports = {
       'expo-localization',
       'expo-local-authentication',
       'expo-secure-store',
+      'expo-background-task',
       [
         'expo-notifications',
         {
@@ -168,6 +196,11 @@ module.exports = {
     extra: {
       eas: {
         projectId: 'bed3f721-6ec2-417a-8e38-4d5f66778b4d',
+      },
+      googleDrive: {
+        androidClientId: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || '',
+        iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || '',
+        webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '',
       },
     },
   },

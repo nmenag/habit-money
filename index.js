@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 
 import 'expo-router/entry';
+import './src/features/backup/background-backup.task';
 
 if (Platform.OS === 'android') {
   try {

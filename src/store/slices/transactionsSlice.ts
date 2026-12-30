@@ -4,6 +4,7 @@ import { getDb } from '../../db/schema';
 import { Account, Budget, Transaction, TransactionType } from '../types';
 import type { AppStore } from '../useStore';
 import { ProductAnalyticsService } from '../../services/ProductAnalyticsService';
+import { BackupSettingsRepository } from '../../features/backup/backup-settings.repository';
 import {
   buildConvertedAdjustmentTransaction,
   canConvertAdjustmentTo,
@@ -212,6 +213,7 @@ export const createTransactionsSlice: StateCreator<
       accounts: mergeUpdatedAccounts(state.accounts, updatedAccounts),
     }));
 
+    BackupSettingsRepository.markPendingChanges();
     get().refreshAnalytics();
   },
 
@@ -340,6 +342,7 @@ export const createTransactionsSlice: StateCreator<
         };
       });
 
+      BackupSettingsRepository.markPendingChanges();
       get().refreshAnalytics();
     } catch (error) {
       console.error('editTransaction Error:', error);
@@ -465,6 +468,7 @@ export const createTransactionsSlice: StateCreator<
       };
     });
 
+    BackupSettingsRepository.markPendingChanges();
     get().refreshAnalytics();
     return savedConvertedTx;
   },
@@ -516,6 +520,7 @@ export const createTransactionsSlice: StateCreator<
       accounts: mergeUpdatedAccounts(state.accounts, updatedAccounts),
     }));
 
+    BackupSettingsRepository.markPendingChanges();
     get().refreshAnalytics();
   },
 });

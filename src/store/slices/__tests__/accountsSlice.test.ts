@@ -17,6 +17,12 @@ jest.mock('../../../services/ProductAnalyticsService', () => ({
   },
 }));
 
+jest.mock('../../../features/backup/backup-settings.repository', () => ({
+  BackupSettingsRepository: {
+    markPendingChanges: jest.fn(),
+  },
+}));
+
 describe('accountsSlice', () => {
   let mockDb: any;
   let store: any;

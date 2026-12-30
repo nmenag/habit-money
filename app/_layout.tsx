@@ -25,6 +25,7 @@ import { NotificationService } from '../src/services/NotificationService';
 import { ProductAnalyticsService } from '../src/services/ProductAnalyticsService';
 import { ReviewManager } from '../src/services/ReviewManager';
 import { AppLockService } from '../src/services/AppLockService';
+import { BackupService } from '../src/features/backup/backup.service';
 import { ReviewPrePromptDialog } from '../src/shared/components/ReviewPrePromptDialog';
 import { AppLockScreen } from '../src/shared/components/AppLockScreen';
 import { SplashScreen } from '../src/shared/components/SplashScreen';
@@ -81,6 +82,7 @@ export default function RootLayout() {
   const [isLocked, setIsLocked] = useState(false);
   const [isEnrolled, setIsEnrolled] = useState(true);
   const prevAppState = useRef<AppStateStatus>('active');
+  const hasTriggeredInitialBackup = useRef(false);
 
   const isDarkTheme =
     themePreference === 'dark' ||
@@ -175,6 +177,9 @@ export default function RootLayout() {
         ProductAnalyticsService.logAppBackground().catch(() => {});
       } else if (nextAppState === 'active') {
         ProductAnalyticsService.logAppForeground().catch(() => {});
+        if (prevAppState.current === 'background') {
+          void BackupService.runAutomaticBackupIfEligible('app_resume');
+        }
       }
 
       prevAppState.current = nextAppState;
@@ -197,6 +202,11 @@ export default function RootLayout() {
       ExpoSplashScreen.hideAsync().catch(() => {});
       if (pathname !== '/onboarding' && pathname !== '/') {
         checkBackupReminder(t);
+        if (!hasTriggeredInitialBackup.current) {
+          hasTriggeredInitialBackup.current = true;
+          void BackupService.syncBackgroundTaskRegistration();
+          void BackupService.runAutomaticBackupIfEligible('app_start');
+        }
       }
     }
   }, [dbInitialized, isLoaded, fontsLoaded, fontError, loadData, pathname, t]);

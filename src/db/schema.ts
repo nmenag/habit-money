@@ -98,6 +98,17 @@ export const initDb = () => {
 
   try {
     db.execSync(`
+      CREATE TABLE IF NOT EXISTS backup_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+    `);
+  } catch (e) {
+    console.error('Error creating backup_settings table:', e);
+  }
+
+  try {
+    db.execSync(`
       CREATE TABLE IF NOT EXISTS transactions (
         id TEXT PRIMARY KEY,
         type TEXT NOT NULL,

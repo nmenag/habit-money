@@ -2,6 +2,7 @@ import { StateCreator } from 'zustand';
 import { getDb } from '../../db/schema';
 import type { Category } from '../types';
 import type { AppStore } from '../useStore';
+import { BackupSettingsRepository } from '../../features/backup/backup-settings.repository';
 
 export interface CategoriesSlice {
   categories: Category[];
@@ -49,6 +50,7 @@ export const createCategoriesSlice: StateCreator<
         },
       ],
     }));
+    BackupSettingsRepository.markPendingChanges();
   },
 
   editCategory: (category) => {
@@ -74,6 +76,7 @@ export const createCategoriesSlice: StateCreator<
           : c,
       ),
     }));
+    BackupSettingsRepository.markPendingChanges();
   },
 
   deleteCategory: (id) => {
@@ -82,6 +85,7 @@ export const createCategoriesSlice: StateCreator<
     set((state) => ({
       categories: state.categories.filter((c) => c.id !== id),
     }));
+    BackupSettingsRepository.markPendingChanges();
   },
 
   archiveCategory: (id) => {
@@ -92,6 +96,7 @@ export const createCategoriesSlice: StateCreator<
         c.id === id ? { ...c, isArchived: true } : c,
       ),
     }));
+    BackupSettingsRepository.markPendingChanges();
   },
 
   unarchiveCategory: (id) => {
@@ -102,6 +107,7 @@ export const createCategoriesSlice: StateCreator<
         c.id === id ? { ...c, isArchived: false } : c,
       ),
     }));
+    BackupSettingsRepository.markPendingChanges();
   },
 
   updateCategoriesOrder: (categories) => {
@@ -116,5 +122,6 @@ export const createCategoriesSlice: StateCreator<
       });
     });
     set({ categories: [...categories] });
+    BackupSettingsRepository.markPendingChanges();
   },
 });

@@ -49,12 +49,21 @@ importers:
       expo-application:
         specifier: ~55.0.19
         version: 55.0.19(expo@55.0.32)
+      expo-auth-session:
+        specifier: ~55.0.19
+        version: 55.0.19(expo@55.0.32)(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0)(supports-color@8.1.1)
+      expo-background-task:
+        specifier: ~55.0.22
+        version: 55.0.22(expo@55.0.32)(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))
       expo-build-properties:
         specifier: ~55.0.18
         version: 55.0.18(expo@55.0.32)
       expo-constants:
         specifier: ~55.0.17
         version: 55.0.17(expo@55.0.32)(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(supports-color@8.1.1)
+      expo-crypto:
+        specifier: ~55.0.19
+        version: 55.0.19(expo@55.0.32)
       expo-dev-client:
         specifier: ~55.0.41
         version: 55.0.41(expo@55.0.32)
@@ -109,6 +118,9 @@ importers:
       expo-system-ui:
         specifier: ~55.0.22
         version: 55.0.22(expo@55.0.32)(react-native-web@0.21.4(react-dom@19.2.0(react@19.2.0))(react@19.2.0))(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(supports-color@8.1.1)
+      expo-task-manager:
+        specifier: ~55.0.20
+        version: 55.0.20(expo@55.0.32)(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))
       expo-updates:
         specifier: ~55.0.33
         version: 55.0.33(expo@55.0.32)(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0)(supports-color@8.1.1)
@@ -5082,6 +5094,23 @@ packages:
       react: '*'
       react-native: '*'
 
+  expo-auth-session@55.0.19:
+    resolution:
+      {
+        integrity: sha512-NzZKI4zyfkwrfTQTj5QQeJgY65JuoPA8jrs4rsq2RpoSj1/l+I4DKmF7SqjPzd4yFGV+gqZkrWKwLg/BOWsJYg==,
+      }
+    peerDependencies:
+      react: '*'
+      react-native: '*'
+
+  expo-background-task@55.0.22:
+    resolution:
+      {
+        integrity: sha512-Fy6GRM73RJVsCxMAE2ICQCYC/1CW2mX2wcYwrPAWen1IHSzzLs3gV5kfK+GQCu753gPLrmiMnQAgRzxbn8MI2Q==,
+      }
+    peerDependencies:
+      expo: '*'
+
   expo-build-properties@55.0.18:
     resolution:
       {
@@ -5098,6 +5127,14 @@ packages:
     peerDependencies:
       expo: '*'
       react-native: '*'
+
+  expo-crypto@55.0.19:
+    resolution:
+      {
+        integrity: sha512-Ip1jQ5GphvrC4Ls5osAmIapi+JZXOqRJYaaMxTFWpkhssNUq88oP45pWGv2uU2K/Ci6j7iLDJzU8eN3v+B7jrA==,
+      }
+    peerDependencies:
+      expo: '*'
 
   expo-dev-client@55.0.41:
     resolution:
@@ -5403,6 +5440,15 @@ packages:
     peerDependenciesMeta:
       react-native-web:
         optional: true
+
+  expo-task-manager@55.0.20:
+    resolution:
+      {
+        integrity: sha512-yxiERbkqibZYDArQ1QKbezKn7YkCxLyaDeiIO8DcyOqopBvUmXDkF3b7FtesW+YnAlg3g223geV8YiW1I4Suew==,
+      }
+    peerDependencies:
+      expo: '*'
+      react-native: '*'
 
   expo-updates-interface@55.1.6:
     resolution:
@@ -9139,6 +9185,12 @@ packages:
         integrity: sha512-hpbDzxUY9BFwX+UeBnxv3Sh1q7HFxj48DTmXchNgRa46lO8uj3/1iEn3MiNUYTg1g9ctIqXCCERn8gYZhHC5lQ==,
       }
     engines: { node: '>=4' }
+
+  unimodules-app-loader@55.0.5:
+    resolution:
+      {
+        integrity: sha512-2eLjtaAVQTK3EeiUAgRbfEnX78f6cMtw5Js8Ri4OcEdkrozsmvG3Wu8YVfr6kfhea17FHZkKZmO1m4dL/Ky2Bg==,
+      }
 
   universalify@0.2.0:
     resolution:
@@ -13427,6 +13479,27 @@ snapshots:
       - supports-color
       - typescript
 
+  expo-auth-session@55.0.19(expo@55.0.32)(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0)(supports-color@8.1.1):
+    dependencies:
+      expo-application: 55.0.19(expo@55.0.32)
+      expo-constants: 55.0.17(expo@55.0.32)(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(supports-color@8.1.1)
+      expo-crypto: 55.0.19(expo@55.0.32)
+      expo-linking: 55.0.17(expo@55.0.32)(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0)(supports-color@8.1.1)
+      expo-web-browser: 55.0.20(expo@55.0.32)(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))
+      invariant: 2.2.4
+      react: 19.2.0
+      react-native: 0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - expo
+      - supports-color
+
+  expo-background-task@55.0.22(expo@55.0.32)(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1)):
+    dependencies:
+      expo: 55.0.32(@babel/core@7.29.20(supports-color@8.1.1))(@expo/dom-webview@55.0.6)(@expo/metro-runtime@55.0.12)(expo-router@55.0.18)(expo-widgets@55.0.20)(react-dom@19.2.0(react@19.2.0))(react-native-worklets@0.7.4(@babel/core@7.29.20(supports-color@8.1.1))(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0)(supports-color@8.1.1))(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0)(supports-color@8.1.1)(typescript@5.9.3)
+      expo-task-manager: 55.0.20(expo@55.0.32)(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))
+    transitivePeerDependencies:
+      - react-native
+
   expo-build-properties@55.0.18(expo@55.0.32):
     dependencies:
       '@expo/schema-utils': 55.0.5
@@ -13441,6 +13514,10 @@ snapshots:
       react-native: 0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
+
+  expo-crypto@55.0.19(expo@55.0.32):
+    dependencies:
+      expo: 55.0.32(@babel/core@7.29.20(supports-color@8.1.1))(@expo/dom-webview@55.0.6)(@expo/metro-runtime@55.0.12)(expo-router@55.0.18)(expo-widgets@55.0.20)(react-dom@19.2.0(react@19.2.0))(react-native-worklets@0.7.4(@babel/core@7.29.20(supports-color@8.1.1))(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0)(supports-color@8.1.1))(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0)(supports-color@8.1.1)(typescript@5.9.3)
 
   expo-dev-client@55.0.41(expo@55.0.32):
     dependencies:
@@ -13681,6 +13758,12 @@ snapshots:
       react-native-web: 0.21.4(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
     transitivePeerDependencies:
       - supports-color
+
+  expo-task-manager@55.0.20(expo@55.0.32)(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1)):
+    dependencies:
+      expo: 55.0.32(@babel/core@7.29.20(supports-color@8.1.1))(@expo/dom-webview@55.0.6)(@expo/metro-runtime@55.0.12)(expo-router@55.0.18)(expo-widgets@55.0.20)(react-dom@19.2.0(react@19.2.0))(react-native-worklets@0.7.4(@babel/core@7.29.20(supports-color@8.1.1))(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0)(supports-color@8.1.1))(react-native@0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1))(react@19.2.0)(supports-color@8.1.1)(typescript@5.9.3)
+      react-native: 0.83.10(@babel/core@7.29.20(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.0)(supports-color@8.1.1)
+      unimodules-app-loader: 55.0.5
 
   expo-updates-interface@55.1.6(expo@55.0.32):
     dependencies:
@@ -16322,6 +16405,8 @@ snapshots:
   unicode-match-property-value-ecmascript@2.2.1: {}
 
   unicode-property-aliases-ecmascript@2.2.0: {}
+
+  unimodules-app-loader@55.0.5: {}
 
   universalify@0.2.0: {}
 

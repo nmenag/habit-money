@@ -13,6 +13,7 @@ module.exports = {
     'src/constants/**/*.{ts,tsx}',
     'src/i18n/**/*.{ts,tsx}',
     'src/features/insights/services/**/*.{ts,tsx}',
+    'src/features/backup/**/*.{ts,tsx}',
     'src/services/**/*.{ts,tsx}',
     'src/store/**/*.{ts,tsx}',
     'src/ads/**/*.{ts,tsx}',

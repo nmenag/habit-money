@@ -14,6 +14,7 @@ import type { AppStore } from '../useStore';
 import { triggerWidgetUpdate } from '../../utils/widgetUpdater';
 import { AppLockService } from '../../services/AppLockService';
 import { isAdjustmentTransaction } from '../../utils/transactionUtils';
+import { BackupSettingsRepository } from '../../features/backup/backup-settings.repository';
 
 let analyticsDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let analyticsRequestSeq = 0;
@@ -266,6 +267,7 @@ export const createSettingsSlice: StateCreator<
       ]);
       useFilterStore.getState().updateCycleStartDay(clampedDay);
       get().refreshAnalytics();
+      BackupSettingsRepository.markPendingChanges();
     } catch (error) {
       console.error('setCycleStartDay DB Error:', error);
     }
@@ -310,6 +312,7 @@ export const createSettingsSlice: StateCreator<
         ]);
         db.runSync('UPDATE accounts SET currency = ?', [currency]);
       });
+      BackupSettingsRepository.markPendingChanges();
       get().loadData();
     } catch (error) {
       console.error('setCurrency DB Error:', error);
@@ -383,6 +386,7 @@ export const createSettingsSlice: StateCreator<
         } catch {}
       });
       initDb();
+      BackupSettingsRepository.markPendingChanges();
       set({
         transactions: [],
         budgets: [],

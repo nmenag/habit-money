@@ -3,6 +3,7 @@ import { getDb } from '../../db/schema';
 import { Account, Transaction } from '../types';
 import type { AppStore } from '../useStore';
 import { ProductAnalyticsService } from '../../services/ProductAnalyticsService';
+import { BackupSettingsRepository } from '../../features/backup/backup-settings.repository';
 import { getLocalISOString } from '../../utils/dateUtils';
 import {
   calculateAdjustmentDifference,
@@ -92,6 +93,8 @@ export const createAccountsSlice: StateCreator<
         },
       ],
     }));
+
+    BackupSettingsRepository.markPendingChanges();
   },
 
   editAccount: (account, adjustmentNote) => {
@@ -182,6 +185,8 @@ export const createAccountsSlice: StateCreator<
           )
         : state.transactions,
     }));
+
+    BackupSettingsRepository.markPendingChanges();
 
     if (typeof get().refreshAnalytics === 'function') {
       get().refreshAnalytics();
@@ -288,6 +293,7 @@ export const createAccountsSlice: StateCreator<
     if (typeof get().refreshAnalytics === 'function') {
       get().refreshAnalytics();
     }
+    BackupSettingsRepository.markPendingChanges();
   },
 
   archiveAccount: (id) => {
@@ -303,6 +309,7 @@ export const createAccountsSlice: StateCreator<
         a.id === id ? { ...a, isArchived: true } : a,
       ),
     }));
+    BackupSettingsRepository.markPendingChanges();
   },
 
   unarchiveAccount: (id) => {
@@ -313,6 +320,7 @@ export const createAccountsSlice: StateCreator<
         a.id === id ? { ...a, isArchived: false } : a,
       ),
     }));
+    BackupSettingsRepository.markPendingChanges();
   },
 
   updateAccountsOrder: (accounts) => {
@@ -327,5 +335,6 @@ export const createAccountsSlice: StateCreator<
       });
     });
     set({ accounts: [...accounts] });
+    BackupSettingsRepository.markPendingChanges();
   },
 });

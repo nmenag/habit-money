@@ -8,40 +8,31 @@ import {
 import * as Sharing from 'expo-sharing';
 import { Alert } from 'react-native';
 import { getDb } from '../db/schema';
-import { getLocalDateString, getLocalISOString } from './dateUtils';
-import { isLegacyAdjustment } from './transactionUtils';
+import { translations } from '../i18n/translations';
+import { BackupSettingsRepository } from '../features/backup/backup-settings.repository';
+import {
+  applyBackupToDatabase,
+  generateBackupSnapshot,
+  parseAndValidateBackup,
+  serializeBackup,
+} from '../features/backup/backup-storage.service';
+import { getLocalDateString } from './dateUtils';
 
 let isBackupInProgress = false;
 let isRestoreInProgress = false;
 let hasCheckedReminderThisSession = false;
 
-export const backupToJSON = async () => {
+export const backupToJSON = async (): Promise<void> => {
   if (isBackupInProgress) return;
   isBackupInProgress = true;
-  const db = getDb();
   try {
-    const accounts = db.getAllSync('SELECT * FROM accounts');
-    const transactions = db.getAllSync('SELECT * FROM transactions');
-    const categories = db.getAllSync('SELECT * FROM categories');
-    const budgets = db.getAllSync('SELECT * FROM budgets');
-    const settings = db.getAllSync('SELECT * FROM settings');
-
-    const backupData = {
-      version: 1,
-      timestamp: getLocalISOString(),
-      data: {
-        accounts,
-        transactions,
-        categories,
-        budgets,
-        settings,
-      },
-    };
+    const snapshot = await generateBackupSnapshot();
+    const content = await serializeBackup(snapshot);
 
     const fileName = `habitmoney_backup_${getLocalDateString()}.json`;
     const fileUri = `${documentDirectory}${fileName}`;
 
-    await writeAsStringAsync(fileUri, JSON.stringify(backupData, null, 2), {
+    await writeAsStringAsync(fileUri, content, {
       encoding: EncodingType.UTF8,
     });
 
@@ -58,8 +49,8 @@ export const backupToJSON = async () => {
 
 export const restoreFromJSON = async (
   onSuccess: () => void,
-  t: (key: any) => string,
-) => {
+  t: (key: keyof typeof translations.en) => string,
+): Promise<void> => {
   if (isRestoreInProgress) return;
   isRestoreInProgress = true;
   try {
@@ -72,141 +63,11 @@ export const restoreFromJSON = async (
 
     const fileUri = result.assets[0].uri;
     const content = await readAsStringAsync(fileUri);
-    let backup;
-    try {
-      backup = JSON.parse(content);
-    } catch {
-      Alert.alert(t('error'), t('restoreError'));
-      return;
-    }
+    const backup = await parseAndValidateBackup(content);
 
-    if (
-      !backup?.data ||
-      !Array.isArray(backup.data.accounts) ||
-      !Array.isArray(backup.data.categories) ||
-      !Array.isArray(backup.data.transactions) ||
-      !Array.isArray(backup.data.budgets) ||
-      !Array.isArray(backup.data.settings)
-    ) {
-      Alert.alert(t('error'), t('restoreError'));
-      return;
-    }
-
-    const { accounts, transactions, categories, budgets, settings } =
-      backup.data;
+    applyBackupToDatabase(backup);
 
     const db = getDb();
-
-    db.execSync('PRAGMA foreign_keys = OFF;');
-    try {
-      db.withTransactionSync(() => {
-        db.execSync('DELETE FROM transactions;');
-        db.execSync('DELETE FROM accounts;');
-        db.execSync('DELETE FROM categories;');
-        db.execSync('DELETE FROM budgets;');
-        db.execSync('DELETE FROM settings;');
-
-        const insertAccount = db.prepareSync(
-          'INSERT INTO accounts (id, name, type, initialBalance, currentBalance, color, currency, displayOrder, isArchived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        );
-        try {
-          accounts.forEach((a: any) =>
-            insertAccount.executeSync([
-              a.id,
-              a.name,
-              a.type,
-              a.initialBalance,
-              a.currentBalance,
-              a.color,
-              a.currency || 'COP',
-              a.displayOrder || 0,
-              a.isArchived ? 1 : 0,
-            ]),
-          );
-        } finally {
-          insertAccount.finalizeSync();
-        }
-
-        const insertCategory = db.prepareSync(
-          'INSERT INTO categories (id, name, type, icon, color, displayOrder, isArchived) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        );
-        try {
-          categories.forEach((c: any) =>
-            insertCategory.executeSync([
-              c.id,
-              c.name,
-              c.type,
-              c.icon,
-              c.color,
-              c.displayOrder || 0,
-              c.isArchived ? 1 : 0,
-            ]),
-          );
-        } finally {
-          insertCategory.finalizeSync();
-        }
-
-        const insertTransaction = db.prepareSync(
-          'INSERT INTO transactions (id, type, amount, categoryId, accountId, budgetId, date, note, toAccountId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        );
-        try {
-          transactions.forEach((tx: any) => {
-            const legacyAdj = isLegacyAdjustment(tx);
-            const normalizedType = legacyAdj ? 'adjustment' : tx.type;
-            const normalizedAmount = legacyAdj
-              ? tx.type === 'expense'
-                ? -Math.abs(tx.amount)
-                : Math.abs(tx.amount)
-              : tx.amount;
-            insertTransaction.executeSync([
-              tx.id,
-              normalizedType,
-              normalizedAmount,
-              tx.categoryId,
-              tx.accountId,
-              tx.budgetId,
-              tx.date,
-              tx.note,
-              tx.toAccountId || null,
-            ]);
-          });
-        } finally {
-          insertTransaction.finalizeSync();
-        }
-
-        const insertBudget = db.prepareSync(
-          'INSERT INTO budgets (id, name, amount, color, categoryId, displayOrder) VALUES (?, ?, ?, ?, ?, ?)',
-        );
-        try {
-          budgets.forEach((b: any) =>
-            insertBudget.executeSync([
-              b.id,
-              b.name || '',
-              b.amount,
-              b.color,
-              b.categoryId,
-              b.displayOrder || 0,
-            ]),
-          );
-        } finally {
-          insertBudget.finalizeSync();
-        }
-
-        const insertSetting = db.prepareSync(
-          'INSERT INTO settings (id, val) VALUES (?, ?)',
-        );
-        try {
-          settings.forEach((s: any) =>
-            insertSetting.executeSync([s.id, s.val]),
-          );
-        } finally {
-          insertSetting.finalizeSync();
-        }
-      });
-    } finally {
-      db.execSync('PRAGMA foreign_keys = ON;');
-    }
-
     try {
       const today = getLocalDateString();
       db.runSync('INSERT OR REPLACE INTO settings (id, val) VALUES (?, ?)', [
@@ -228,9 +89,21 @@ export const restoreFromJSON = async (
   }
 };
 
-export const checkBackupReminder = async (t: (key: any) => string) => {
+export const checkBackupReminder = async (
+  t: (key: keyof typeof translations.en) => string,
+): Promise<void> => {
   if (hasCheckedReminderThisSession) return;
   hasCheckedReminderThisSession = true;
+
+  try {
+    const backupSettings = BackupSettingsRepository.getSettings();
+    if (
+      backupSettings.autoBackupEnabled &&
+      backupSettings.lastSuccessfulBackupAt
+    ) {
+      return;
+    }
+  } catch {}
 
   const db = getDb();
   const today = getLocalDateString();

@@ -3,6 +3,7 @@ import { getDb } from '../../db/schema';
 import { Budget } from '../types';
 import type { AppStore } from '../useStore';
 import { ProductAnalyticsService } from '../../services/ProductAnalyticsService';
+import { BackupSettingsRepository } from '../../features/backup/backup-settings.repository';
 
 export interface BudgetsSlice {
   budgets: Budget[];
@@ -52,6 +53,7 @@ export const createBudgetsSlice: StateCreator<
     set((state) => ({
       budgets: [...state.budgets, { ...budget, displayOrder }],
     }));
+    BackupSettingsRepository.markPendingChanges();
   },
 
   editBudget: (budget) => {
@@ -71,6 +73,7 @@ export const createBudgetsSlice: StateCreator<
     set((state) => ({
       budgets: state.budgets.map((b) => (b.id === budget.id ? budget : b)),
     }));
+    BackupSettingsRepository.markPendingChanges();
   },
 
   deleteBudget: (id) => {
@@ -79,6 +82,7 @@ export const createBudgetsSlice: StateCreator<
     set((state) => ({
       budgets: state.budgets.filter((b) => b.id !== id),
     }));
+    BackupSettingsRepository.markPendingChanges();
   },
 
   updateBudgetsOrder: (budgets) => {
@@ -93,5 +97,6 @@ export const createBudgetsSlice: StateCreator<
       });
     });
     set({ budgets });
+    BackupSettingsRepository.markPendingChanges();
   },
 });
