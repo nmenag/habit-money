@@ -194,6 +194,7 @@ describe('dataBackup', () => {
               initialBalance: 0,
               currentBalance: 100,
               color: '#000',
+              isArchived: 1,
             },
           ],
           categories: [
@@ -203,6 +204,7 @@ describe('dataBackup', () => {
               type: 'expense',
               icon: 'food',
               color: '#fff',
+              isArchived: true,
             },
           ],
           transactions: [
@@ -274,6 +276,26 @@ describe('dataBackup', () => {
       expect(mockDb.execSync).toHaveBeenCalledWith('PRAGMA foreign_keys = ON;');
 
       expect(mockPreparedStatement.executeSync).toHaveBeenCalled();
+      expect(mockPreparedStatement.executeSync).toHaveBeenCalledWith([
+        'a1',
+        'Cash',
+        'cash',
+        0,
+        100,
+        '#000',
+        'COP',
+        0,
+        1,
+      ]);
+      expect(mockPreparedStatement.executeSync).toHaveBeenCalledWith([
+        'c1',
+        'Food',
+        'expense',
+        'food',
+        '#fff',
+        0,
+        1,
+      ]);
       expect(mockPreparedStatement.executeSync).toHaveBeenCalledWith([
         't2',
         'adjustment',

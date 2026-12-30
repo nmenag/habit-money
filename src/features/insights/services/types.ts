@@ -37,6 +37,7 @@ export interface AnalyticsReport {
   previousMonth: MonthlyMetrics;
   currentCalendarMonth: MonthlyMetrics;
   previousCalendarMonth: MonthlyMetrics;
+  previousCalendarMonthFull: MonthlyMetrics;
   categoryExpenses: CategoryExpense[];
   previousCategoryExpenses: CategoryExpense[];
   previousCategoryIncomes: CategoryExpense[];
@@ -53,5 +54,11 @@ export interface AnalyticsReport {
   hasComparisonData: boolean;
   comparisonMode: 'percentage' | 'absolute' | 'none';
   absoluteDifference: number;
+  isCycleToDate: boolean;
+  isEarlyCycle: boolean;
+  cycleElapsedDays: number;
+  cycleTotalDays: number;
+  previousCycleTotalDays: number;
+  currentCycleSpendingDays: number;
   insights: Insight[];
 }

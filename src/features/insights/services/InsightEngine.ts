@@ -8,6 +8,9 @@ import { formatCurrency } from '../../../utils/formatters';
 import { getLocalISOString } from '../../../utils/dateUtils';
 import { calculateCategoryGrowth } from '../../../utils/categoryGrowth';
 
+const MIN_PROJECTION_CYCLE_DAYS = 7;
+const MIN_PROJECTION_SPENDING_DAYS = 3;
+
 export class InsightEngine {
   static generateInsights(
     report: AnalyticsReport,
@@ -25,10 +28,13 @@ export class InsightEngine {
       if (report.comparisonMode === 'percentage') {
         const growth = report.expenseGrowth;
         if (growth > 10) {
+          const messageTemplate = report.isCycleToDate
+            ? t.insightSpentMoreCycleToDate
+            : t.insightSpentMoreThanLastMonth;
           insights.push({
             id: 'monthly-comparison-warning',
             title: t.insightMonthlyComparisonTitle,
-            message: t.insightSpentMoreThanLastMonth.replace(
+            message: messageTemplate.replace(
               '{{percentage}}',
               growth.toFixed(0),
             ),
@@ -37,10 +43,13 @@ export class InsightEngine {
             timestamp: getLocalISOString(),
           });
         } else if (growth < 0) {
+          const messageTemplate = report.isCycleToDate
+            ? t.insightSpentLessCycleToDate
+            : t.insightSpentLessThanLastMonth;
           insights.push({
             id: 'monthly-comparison-positive',
             title: t.insightMonthlyComparisonTitle,
-            message: t.insightSpentLessThanLastMonth.replace(
+            message: messageTemplate.replace(
               '{{percentage}}',
               Math.abs(growth).toFixed(0),
             ),
@@ -51,10 +60,13 @@ export class InsightEngine {
         }
       } else if (report.comparisonMode === 'absolute') {
         if (report.absoluteDifference > 0) {
+          const messageTemplate = report.isCycleToDate
+            ? t.spentMoreCycleToDate
+            : t.spentMoreAbsolute;
           insights.push({
             id: 'monthly-comparison-warning-abs',
             title: t.insightMonthlyComparisonTitle,
-            message: (t as any).spentMoreAbsolute.replace(
+            message: messageTemplate.replace(
               '{{amount}}',
               formatCurrency(report.absoluteDifference),
             ),
@@ -63,10 +75,13 @@ export class InsightEngine {
             timestamp: getLocalISOString(),
           });
         } else if (report.absoluteDifference < 0) {
+          const messageTemplate = report.isCycleToDate
+            ? t.spentLessCycleToDate
+            : t.spentLessAbsolute;
           insights.push({
             id: 'monthly-comparison-positive-abs',
             title: t.insightMonthlyComparisonTitle,
-            message: (t as any).spentLessAbsolute.replace(
+            message: messageTemplate.replace(
               '{{amount}}',
               formatCurrency(Math.abs(report.absoluteDifference)),
             ),
@@ -78,7 +93,7 @@ export class InsightEngine {
       }
     }
 
-    if (categoryExpenses.length > 0) {
+    if (categoryExpenses.length > 1) {
       const topCat = categoryExpenses[0];
       const translatedName = getTranslatedName(topCat.categoryName, language);
       insights.push({
@@ -135,7 +150,7 @@ export class InsightEngine {
     }
 
     if (currentMonth.income > 0 || currentMonth.expenses > 0) {
-      if (currentMonth.income > currentMonth.expenses) {
+      if (!report.isEarlyCycle && currentMonth.income > currentMonth.expenses) {
         insights.push({
           id: 'balance-positive',
           title: t.insightBalancePositiveTitle,
@@ -156,38 +171,34 @@ export class InsightEngine {
       }
     }
 
-    const now = new Date();
-    const currentDay = now.getDate();
-    const daysInMonth = new Date(
-      now.getFullYear(),
-      now.getMonth() + 1,
-      0,
-    ).getDate();
-    const daysInPrevMonth = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      0,
-    ).getDate();
+    const currentDay = report.cycleElapsedDays;
+    const daysInCycle = report.cycleTotalDays;
+    const daysInPrevCycle = report.previousCycleTotalDays;
 
-    const prevCalendarExpenses = report.previousCalendarMonth.expenses;
+    const prevCalendarExpenses = report.previousCalendarMonthFull.expenses;
     const prevDailyRate =
-      prevCalendarExpenses > 0 ? prevCalendarExpenses / daysInPrevMonth : 0;
+      prevCalendarExpenses > 0 && daysInPrevCycle > 0
+        ? prevCalendarExpenses / daysInPrevCycle
+        : 0;
     const currentDailyRate =
       currentDay > 0 ? currentMonth.expenses / currentDay : 0;
 
-    const hasEnoughCurrentData = currentDay >= 7;
+    const hasEnoughCurrentData =
+      !report.isEarlyCycle &&
+      currentDay >= MIN_PROJECTION_CYCLE_DAYS &&
+      report.currentCycleSpendingDays >= MIN_PROJECTION_SPENDING_DAYS;
     const hasPrevData = prevDailyRate > 0;
     const hasCurrentData = currentMonth.expenses > 0;
 
-    if (hasCurrentData && (hasEnoughCurrentData || hasPrevData)) {
-      const currentWeight = Math.min(currentDay / daysInMonth, 1);
+    if (hasCurrentData && hasEnoughCurrentData && daysInCycle > 0) {
+      const currentWeight = Math.min(currentDay / daysInCycle, 1);
       const prevWeight = 1 - currentWeight;
 
       const blendedDailyRate = hasPrevData
         ? currentDailyRate * currentWeight + prevDailyRate * prevWeight
         : currentDailyRate;
 
-      const projection = blendedDailyRate * daysInMonth;
+      const projection = blendedDailyRate * daysInCycle;
 
       insights.push({
         id: 'spending-projection',

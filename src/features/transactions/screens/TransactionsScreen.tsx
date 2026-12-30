@@ -69,6 +69,18 @@ export const TransactionsScreen = () => {
   const [accountSheetOpen, setAccountSheetOpen] = useState(false);
   const [categorySheetOpen, setCategorySheetOpen] = useState(false);
 
+  const sortedFilterAccounts = useMemo(() => {
+    return [...accounts].sort(
+      (a, b) => Number(Boolean(a.isArchived)) - Number(Boolean(b.isArchived)),
+    );
+  }, [accounts]);
+
+  const sortedFilterCategories = useMemo(() => {
+    return [...categories].sort(
+      (a, b) => Number(Boolean(a.isArchived)) - Number(Boolean(b.isArchived)),
+    );
+  }, [categories]);
+
   const hasActiveFilters = !!(
     searchQuery ||
     selectedAccountIds.length > 0 ||
@@ -733,7 +745,7 @@ export const TransactionsScreen = () => {
           />
         </TouchableOpacity>
 
-        {accounts.map((acc) => {
+        {sortedFilterAccounts.map((acc) => {
           const isSelected = selectedAccountIds.includes(acc.id);
           const accColor = acc.color || theme.colors.primary;
           const accIcon =
@@ -785,6 +797,7 @@ export const TransactionsScreen = () => {
                   }}
                 >
                   {translateName(acc.name)}
+                  {acc.isArchived ? ` (${t('archived')})` : ''}
                 </Text>
               </View>
               <Ionicons
@@ -869,7 +882,7 @@ export const TransactionsScreen = () => {
           />
         </TouchableOpacity>
 
-        {categories.map((cat) => {
+        {sortedFilterCategories.map((cat) => {
           const isSelected = selectedCategoryIds.includes(cat.id);
           const catColor = cat.color || theme.colors.primary;
           const iconName = getValidCategoryIcon(cat.icon);
@@ -921,6 +934,7 @@ export const TransactionsScreen = () => {
                   }}
                 >
                   {translateName(cat.name)}
+                  {cat.isArchived ? ` (${t('archived')})` : ''}
                 </Text>
               </View>
               <Ionicons

@@ -34,6 +34,7 @@ export const AccountDetailScreen = () => {
   const transactions = useStore((state) => state.transactions);
   const categories = useStore((state) => state.categories);
   const formatCurrency = useStore((state) => state.formatCurrency);
+  const unarchiveAccount = useStore((state) => state.unarchiveAccount);
   const { t, translateName, language } = useTranslation();
   const theme = useTheme<AppTheme>();
   const styles = useMemo(() => defaultStyles(theme), [theme]);
@@ -198,6 +199,11 @@ export const AccountDetailScreen = () => {
       params: { accountId: account.id },
     });
   }, [account]);
+
+  const handleUnarchiveAccount = useCallback(() => {
+    if (!account) return;
+    unarchiveAccount(account.id);
+  }, [account, unarchiveAccount]);
 
   const handleTransactionPress = useCallback((tx: Transaction) => {
     safePush({
@@ -365,14 +371,33 @@ export const AccountDetailScreen = () => {
 
             <View style={styles.cardBottomRow}>
               <View style={styles.cardInfoCol}>
-                <Text
-                  style={[
-                    styles.cardHolderLabel,
-                    { color: theme.colors.onSurfaceVariant },
-                  ]}
-                >
-                  {t(account.type).toUpperCase()}
-                </Text>
+                <View style={styles.cardLabelRow}>
+                  <Text
+                    style={[
+                      styles.cardHolderLabel,
+                      { color: theme.colors.onSurfaceVariant },
+                    ]}
+                  >
+                    {t(account.type).toUpperCase()}
+                  </Text>
+                  {account.isArchived && (
+                    <View
+                      style={[
+                        styles.archivedBadge,
+                        { backgroundColor: theme.colors.surfaceVariant },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.archivedBadgeText,
+                          { color: theme.colors.onSurfaceVariant },
+                        ]}
+                      >
+                        {t('archived')}
+                      </Text>
+                    </View>
+                  )}
+                </View>
                 <Text
                   style={[
                     styles.cardHolderName,
@@ -395,16 +420,29 @@ export const AccountDetailScreen = () => {
                   onPress={handleEditAccount}
                   style={styles.actionIconBtn}
                 />
-                <IconButton
-                  icon="plus"
-                  mode="contained"
-                  containerColor={theme.colors.primary}
-                  iconColor={theme.colors.onPrimary}
-                  size={20}
-                  accessibilityLabel={t('addTransaction')}
-                  onPress={handleAddTransaction}
-                  style={styles.actionIconBtn}
-                />
+                {account.isArchived ? (
+                  <IconButton
+                    icon="archive-arrow-up-outline"
+                    mode="contained"
+                    containerColor={theme.colors.primary}
+                    iconColor={theme.colors.onPrimary}
+                    size={20}
+                    accessibilityLabel={t('unarchive')}
+                    onPress={handleUnarchiveAccount}
+                    style={styles.actionIconBtn}
+                  />
+                ) : (
+                  <IconButton
+                    icon="plus"
+                    mode="contained"
+                    containerColor={theme.colors.primary}
+                    iconColor={theme.colors.onPrimary}
+                    size={20}
+                    accessibilityLabel={t('addTransaction')}
+                    onPress={handleAddTransaction}
+                    style={styles.actionIconBtn}
+                  />
+                )}
               </View>
             </View>
           </Card.Content>
@@ -740,6 +778,22 @@ const defaultStyles = (theme: AppTheme) =>
       textTransform: 'uppercase',
       letterSpacing: 0.6,
       marginBottom: 2,
+    },
+    cardLabelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginBottom: 2,
+    },
+    archivedBadge: {
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 6,
+    },
+    archivedBadgeText: {
+      fontSize: fontScale(10),
+      fontFamily: 'Inter-Medium',
+      fontWeight: '500',
     },
     cardHolderName: {
       fontSize: fontScale(15),

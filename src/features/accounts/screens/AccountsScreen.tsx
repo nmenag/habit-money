@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
 import { safePush } from '../../../utils/navigationUtils';
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import DraggableFlatList, {
   RenderItemParams,
@@ -27,23 +27,31 @@ export const AccountsScreen = () => {
   const transactions = useStore((s) => s.transactions);
   const formatCurrency = useStore((s) => s.formatCurrency);
   const updateAccountsOrder = useStore((s) => s.updateAccountsOrder);
+  const unarchiveAccount = useStore((s) => s.unarchiveAccount);
   const dashboardReport = useStore((s) => s.dashboardReport);
 
-  const { t } = useTranslation();
+  const { t, translateName } = useTranslation();
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
+  const [showArchived, setShowArchived] = useState(false);
+
+  const activeAccounts = useMemo(() => {
+    return accounts
+      .filter((a) => !a.isArchived)
+      .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+  }, [accounts]);
+
+  const archivedAccounts = useMemo(() => {
+    return accounts
+      .filter((a) => Boolean(a.isArchived))
+      .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+  }, [accounts]);
 
   const totalBalance = useMemo(() => {
-    return accounts.reduce((acc, a) => acc + (a.currentBalance || 0), 0);
-  }, [accounts]);
-
-  const sortedAccounts = useMemo(() => {
-    return [...accounts].sort(
-      (a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0),
-    );
-  }, [accounts]);
+    return activeAccounts.reduce((acc, a) => acc + (a.currentBalance || 0), 0);
+  }, [activeAccounts]);
 
   const { monthlyIncome, monthlyExpenses } = useMemo(() => {
     const inc = dashboardReport?.currentMonth
@@ -89,7 +97,7 @@ export const AccountsScreen = () => {
   };
 
   const aiInsight = useMemo(() => {
-    if (accounts.length === 0) {
+    if (activeAccounts.length === 0) {
       return {
         text: t('accountsEmptyInsight'),
         icon: 'information-circle-outline',
@@ -120,7 +128,7 @@ export const AccountsScreen = () => {
     }
 
     return null;
-  }, [accounts, monthlyExpenses, monthlyIncome, totalBalance, theme, t]);
+  }, [activeAccounts, monthlyExpenses, monthlyIncome, totalBalance, theme, t]);
 
   const renderItem = useCallback(
     ({ item, drag, isActive }: RenderItemParams<Account>) => (
@@ -137,7 +145,7 @@ export const AccountsScreen = () => {
   );
 
   const HeaderComponent = useMemo(() => {
-    const defaultCurrencyCode = accounts[0]?.currency || 'USD';
+    const defaultCurrencyCode = activeAccounts[0]?.currency || 'USD';
 
     return (
       <View>
@@ -235,7 +243,7 @@ export const AccountsScreen = () => {
           </Animated.View>
         )}
 
-        {sortedAccounts.length > 1 && (
+        {activeAccounts.length > 1 && (
           <View style={styles.dragHelpRow}>
             <Ionicons
               name="reorder-two-outline"
@@ -253,8 +261,7 @@ export const AccountsScreen = () => {
       </View>
     );
   }, [
-    sortedAccounts,
-    accounts,
+    activeAccounts,
     monthlyIncome,
     totalBalance,
     aiInsight,
@@ -262,6 +269,147 @@ export const AccountsScreen = () => {
     theme,
     t,
     formatCurrency,
+    styles,
+  ]);
+
+  const FooterComponent = useMemo(() => {
+    if (archivedAccounts.length === 0) return null;
+
+    return (
+      <View style={styles.archivedSection}>
+        <TouchableOpacity
+          onPress={() => setShowArchived((prev) => !prev)}
+          style={[
+            styles.archivedToggle,
+            {
+              backgroundColor: theme.colors.surfaceVariant,
+              borderColor: theme.colors.outlineVariant,
+            },
+          ]}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showArchived }}
+          accessibilityLabel={`${t('archivedAccounts')} (${archivedAccounts.length})`}
+        >
+          <View style={styles.archivedToggleLeft}>
+            <Ionicons
+              name="archive-outline"
+              size={18}
+              color={theme.colors.onSurfaceVariant}
+              style={{ marginRight: 8 }}
+            />
+            <Text
+              style={[
+                styles.archivedToggleTitle,
+                { color: theme.colors.onSurface },
+              ]}
+            >
+              {t('archivedAccounts')}
+            </Text>
+            <View
+              style={[
+                styles.archivedCountBadge,
+                { backgroundColor: theme.colors.outlineVariant },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.archivedCountText,
+                  { color: theme.colors.onSurfaceVariant },
+                ]}
+              >
+                {archivedAccounts.length}
+              </Text>
+            </View>
+          </View>
+          <Ionicons
+            name={showArchived ? 'chevron-up' : 'chevron-down'}
+            size={18}
+            color={theme.colors.onSurfaceVariant}
+          />
+        </TouchableOpacity>
+
+        {showArchived &&
+          archivedAccounts.map((acc) => (
+            <Card
+              key={acc.id}
+              style={[
+                styles.archivedCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.outlineVariant,
+                },
+              ]}
+              mode="contained"
+              onPress={() => handleAccountPress(acc.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`${translateName(acc.name)}, ${t('archived')}, ${formatCurrency(acc.currentBalance, acc.currency)}`}
+            >
+              <View style={styles.archivedRow}>
+                <View style={styles.archivedInfo}>
+                  <Text
+                    style={[
+                      styles.archivedName,
+                      { color: theme.colors.onSurfaceVariant },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {translateName(acc.name)}
+                  </Text>
+                  <View style={styles.archivedMetaRow}>
+                    <View
+                      style={[
+                        styles.archivedPill,
+                        { backgroundColor: theme.colors.surfaceVariant },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.archivedPillText,
+                          { color: theme.colors.onSurfaceVariant },
+                        ]}
+                      >
+                        {t('archived')}
+                      </Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.archivedBalance,
+                        { color: theme.colors.onSurfaceVariant },
+                      ]}
+                    >
+                      {formatCurrency(acc.currentBalance, acc.currency)}
+                    </Text>
+                  </View>
+                </View>
+                <TouchableOpacity
+                  onPress={() => unarchiveAccount(acc.id)}
+                  style={styles.unarchiveBtn}
+                  activeOpacity={0.7}
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('unarchive')} ${translateName(acc.name)}`}
+                >
+                  <Ionicons
+                    name="arrow-undo-outline"
+                    size={20}
+                    color={theme.colors.primary}
+                  />
+                </TouchableOpacity>
+              </View>
+            </Card>
+          ))}
+      </View>
+    );
+  }, [
+    archivedAccounts,
+    showArchived,
+    theme,
+    t,
+    translateName,
+    formatCurrency,
+    handleAccountPress,
+    unarchiveAccount,
     styles,
   ]);
 
@@ -292,9 +440,11 @@ export const AccountsScreen = () => {
         }}
       />
       <DraggableFlatList
-        data={sortedAccounts}
+        data={activeAccounts}
         keyExtractor={(item) => item.id}
-        onDragEnd={({ data }) => updateAccountsOrder(data)}
+        onDragEnd={({ data }) =>
+          updateAccountsOrder([...data, ...archivedAccounts])
+        }
         containerStyle={styles.listContainer}
         style={styles.list}
         autoscrollThreshold={80}
@@ -305,6 +455,7 @@ export const AccountsScreen = () => {
           { paddingBottom: insets.bottom + 200 },
         ]}
         ListHeaderComponent={HeaderComponent}
+        ListFooterComponent={FooterComponent}
         renderItem={renderItem}
         ListEmptyComponent={
           <Animated.View
@@ -467,5 +618,86 @@ const defaultStyles = (theme: AppTheme) =>
       position: 'absolute',
       right: 16,
       borderRadius: 16,
+    },
+    archivedSection: {
+      marginTop: 12,
+      gap: 8,
+    },
+    archivedToggle: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      minHeight: 44,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: 12,
+      borderWidth: 1,
+    },
+    archivedToggleLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    archivedToggleTitle: {
+      fontSize: fontScale(13),
+      fontFamily: 'Inter-Medium',
+      fontWeight: '500',
+    },
+    archivedCountBadge: {
+      marginLeft: 8,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+      borderRadius: 10,
+    },
+    archivedCountText: {
+      fontSize: fontScale(11),
+      fontFamily: 'Inter-SemiBold',
+      fontWeight: '600',
+    },
+    archivedCard: {
+      borderRadius: theme.roundness || 12,
+      borderWidth: 1,
+      opacity: 0.78,
+    },
+    archivedRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+    },
+    archivedInfo: {
+      flex: 1,
+      marginRight: 8,
+    },
+    archivedName: {
+      fontSize: fontScale(14),
+      fontFamily: 'Inter-Medium',
+      fontWeight: '500',
+      marginBottom: 4,
+    },
+    archivedMetaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    archivedPill: {
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 6,
+    },
+    archivedPillText: {
+      fontSize: fontScale(10),
+      fontFamily: 'Inter-Medium',
+      fontWeight: '500',
+    },
+    archivedBalance: {
+      fontSize: fontScale(13),
+      fontFamily: 'Inter-Medium',
+      fontWeight: '500',
+    },
+    unarchiveBtn: {
+      width: 44,
+      height: 44,
+      justifyContent: 'center',
+      alignItems: 'center',
     },
   });

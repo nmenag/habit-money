@@ -127,7 +127,9 @@ const CustomSegmentedControl: React.FC<CustomSegmentedControlProps> =
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setType(newType);
 
-      const newAvailable = categories.filter((c) => c.type === newType);
+      const newAvailable = categories.filter(
+        (c) => !c.isArchived && c.type === newType,
+      );
       if (newAvailable.length > 0) {
         setSelectedCategory(newAvailable[0].id);
       } else {
@@ -365,13 +367,38 @@ export const AddTransactionScreen = () => {
     );
   });
   const [note, setNote] = useState(editingTransaction?.note || '');
+  const activeAccounts = useMemo(() => {
+    return accounts.filter((a) => !a.isArchived);
+  }, [accounts]);
+
+  const selectableAccounts = useMemo(() => {
+    if (!isEditing || !editingTransaction) {
+      return activeAccounts;
+    }
+    return accounts.filter(
+      (a) =>
+        !a.isArchived ||
+        a.id === editingTransaction.accountId ||
+        a.id === editingTransaction.toAccountId,
+    );
+  }, [accounts, activeAccounts, isEditing, editingTransaction]);
+
   const [selectedAccount, setSelectedAccount] = useState(
-    editingTransaction?.accountId || params.accountId || accounts[0]?.id || '',
+    editingTransaction?.accountId ||
+      params.accountId ||
+      activeAccounts[0]?.id ||
+      accounts[0]?.id ||
+      '',
   );
 
   const availableCategories = useMemo(() => {
-    return categories.filter((c) => c.type === type);
-  }, [categories, type]);
+    return categories.filter(
+      (c) =>
+        c.type === type &&
+        (!c.isArchived ||
+          (isEditing && c.id === editingTransaction?.categoryId)),
+    );
+  }, [categories, type, isEditing, editingTransaction]);
 
   const [selectedCategory, setSelectedCategory] = useState(
     editingTransaction?.categoryId || availableCategories[0]?.id || '',
@@ -381,6 +408,7 @@ export const AddTransactionScreen = () => {
   );
   const [selectedToAccount, setSelectedToAccount] = useState(
     editingTransaction?.toAccountId ||
+      activeAccounts.find((a) => a.id !== selectedAccount)?.id ||
       accounts.find((a) => a.id !== selectedAccount)?.id ||
       '',
   );
@@ -562,7 +590,9 @@ export const AddTransactionScreen = () => {
         );
       }
 
-      const matchingCats = categories.filter((c) => c.type === action);
+      const matchingCats = categories.filter(
+        (c) => !c.isArchived && c.type === action,
+      );
       if (
         !selectedCategory ||
         !matchingCats.some((c) => c.id === selectedCategory)
@@ -1829,6 +1859,7 @@ export const AddTransactionScreen = () => {
                   }}
                 >
                   {translateName(cat.name)}
+                  {cat.isArchived ? ` (${t('archived')})` : ''}
                 </Text>
               </TouchableOpacity>
             );
@@ -1847,7 +1878,7 @@ export const AddTransactionScreen = () => {
               : t('depositTo')
         }
       >
-        {accounts.map((acc) => {
+        {selectableAccounts.map((acc) => {
           const isSelected =
             targetAccountType === 'from'
               ? selectedAccount === acc.id
@@ -1912,6 +1943,7 @@ export const AddTransactionScreen = () => {
                     style={{ color: theme.colors.onSurfaceVariant }}
                   >
                     {acc.type.toUpperCase()}
+                    {acc.isArchived ? ` · ${t('archived')}` : ''}
                   </Text>
                 </View>
               </View>

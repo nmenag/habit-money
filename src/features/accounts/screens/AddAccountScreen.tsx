@@ -46,6 +46,8 @@ export const AddAccountScreen = () => {
   const addAccount = useStore((state) => state.addAccount);
   const editAccount = useStore((state) => state.editAccount);
   const deleteAccount = useStore((state) => state.deleteAccount);
+  const archiveAccount = useStore((state) => state.archiveAccount);
+  const unarchiveAccount = useStore((state) => state.unarchiveAccount);
   const currency = useStore((state) => state.currency);
   const accounts = useStore((state) => state.accounts);
   const { t, language, translateName } = useTranslation();
@@ -209,7 +211,8 @@ export const AddAccountScreen = () => {
 
   const handleDelete = () => {
     if (!editingAccount) return;
-    if (accounts.length <= 1) {
+    const activeAccountsCount = accounts.filter((a) => !a.isArchived).length;
+    if (!editingAccount.isArchived && activeAccountsCount <= 1) {
       Alert.alert(t('error'), t('cannotDeleteLastAccount'));
       return;
     }
@@ -226,6 +229,40 @@ export const AddAccountScreen = () => {
             void runLocked(() => {
               deleteAccount(editingAccount.id);
               router.replace('/accounts');
+            }, true);
+          },
+        },
+      ],
+    );
+  };
+
+  const handleArchiveToggle = () => {
+    if (!editingAccount) return;
+    if (editingAccount.isArchived) {
+      void runLocked(() => {
+        unarchiveAccount(editingAccount.id);
+        router.back();
+      }, true);
+      return;
+    }
+
+    const activeAccountsCount = accounts.filter((a) => !a.isArchived).length;
+    if (activeAccountsCount <= 1) {
+      Alert.alert(t('error'), t('cannotArchiveLastAccount'));
+      return;
+    }
+
+    Alert.alert(
+      t('archiveAccount'),
+      t('archiveAccountConfirm', { name: translateName(editingAccount.name) }),
+      [
+        { text: t('cancel'), style: 'cancel' },
+        {
+          text: t('archive'),
+          onPress: () => {
+            void runLocked(() => {
+              archiveAccount(editingAccount.id);
+              router.back();
             }, true);
           },
         },
@@ -511,6 +548,33 @@ export const AddAccountScreen = () => {
         title={t('accountOptions')}
       >
         <View style={styles.menuContainer}>
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => {
+              setMenuOpen(false);
+              handleArchiveToggle();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={
+              editingAccount?.isArchived ? t('unarchive') : t('archive')
+            }
+          >
+            <Ionicons
+              name={
+                editingAccount?.isArchived
+                  ? 'arrow-undo-outline'
+                  : 'archive-outline'
+              }
+              size={22}
+              color={theme.colors.onSurface}
+              style={{ marginRight: 16 }}
+            />
+            <Text
+              style={[styles.menuItemText, { color: theme.colors.onSurface }]}
+            >
+              {editingAccount?.isArchived ? t('unarchive') : t('archive')}
+            </Text>
+          </TouchableOpacity>
           <TouchableOpacity
             style={styles.menuItem}
             onPress={() => {

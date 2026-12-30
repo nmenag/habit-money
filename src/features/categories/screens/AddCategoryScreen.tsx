@@ -58,6 +58,8 @@ export const AddCategoryScreen = () => {
   const addCategory = useStore((state) => state.addCategory);
   const editCategory = useStore((state) => state.editCategory);
   const deleteCategory = useStore((state) => state.deleteCategory);
+  const archiveCategory = useStore((state) => state.archiveCategory);
+  const unarchiveCategory = useStore((state) => state.unarchiveCategory);
   const transactions = useStore((state) => state.transactions);
   const { t, translateName } = useTranslation();
   const theme = useTheme<AppTheme>();
@@ -134,6 +136,36 @@ export const AddCategoryScreen = () => {
           onPress: () => {
             void runLocked(() => {
               deleteCategory(editingCategory.id);
+              router.back();
+            }, true);
+          },
+        },
+      ],
+    );
+  };
+
+  const handleArchiveToggle = () => {
+    if (!editingCategory) return;
+    if (editingCategory.isArchived) {
+      void runLocked(() => {
+        unarchiveCategory(editingCategory.id);
+        router.back();
+      }, true);
+      return;
+    }
+
+    Alert.alert(
+      t('archiveCategory'),
+      t('archiveCategoryConfirm', {
+        name: translateName(editingCategory.name),
+      }),
+      [
+        { text: t('cancel'), style: 'cancel' },
+        {
+          text: t('archive'),
+          onPress: () => {
+            void runLocked(() => {
+              archiveCategory(editingCategory.id);
               router.back();
             }, true);
           },
@@ -360,6 +392,33 @@ export const AddCategoryScreen = () => {
         title={t('categoryOptions')}
       >
         <View style={styles.menuContainer}>
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => {
+              setMenuOpen(false);
+              handleArchiveToggle();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={
+              editingCategory?.isArchived ? t('unarchive') : t('archive')
+            }
+          >
+            <Ionicons
+              name={
+                editingCategory?.isArchived
+                  ? 'arrow-undo-outline'
+                  : 'archive-outline'
+              }
+              size={22}
+              color={theme.colors.onSurface}
+              style={{ marginRight: 16 }}
+            />
+            <Text
+              style={[styles.menuItemText, { color: theme.colors.onSurface }]}
+            >
+              {editingCategory?.isArchived ? t('unarchive') : t('archive')}
+            </Text>
+          </TouchableOpacity>
           <TouchableOpacity
             style={styles.menuItem}
             onPress={() => {

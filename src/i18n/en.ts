@@ -20,6 +20,7 @@ export const en = {
   monthlyIncome: 'Monthly Income',
   monthlyExpenses: 'Monthly Expenses',
   previousMonth: 'Prev Month',
+  previousCycle: 'Previous cycle',
   currentMonth: 'This Month',
   recentTransactions: 'Recent Transactions',
   noRecentTransactions: 'No recent transactions',
@@ -276,16 +277,29 @@ export const en = {
   spendingFrequencyTitle: 'Spending Frequency',
   recommendationSavings: 'Recommendation: Keep it above 20%',
   comparedToLastMonth: 'Compared to last month',
+  comparedToSamePointLastMonth: 'Compared to same point last month',
   daysLabel: 'days',
   daysSpentMoney: 'Days you spent money this month',
   spentMoreAbsolute: 'Spent {{amount}} more than last month',
   spentLessAbsolute: 'Spent {{amount}} less than last month',
+  spentMoreCycleToDate: 'Spent {{amount}} more vs. same point last month',
+  spentLessCycleToDate: 'Spent {{amount}} less vs. same point last month',
   noComparisonAvailable: 'No comparison available yet',
+  earlyCycleComparisonNotice:
+    'New cycle started — comparison will appear as you log expenses',
+  earlyCycleComparisonSubtitle:
+    'Comparisons appear starting on day 4 once you have expenses, so early-cycle days don’t skew the trend.',
+  barChartCycleToDateSubtitle:
+    'Same point last cycle vs. current cycle to date',
   insightMonthlyComparisonTitle: 'Monthly Comparison',
   insightSpentMoreThanLastMonth:
     'You spent {{percentage}}% more than last month',
   insightSpentLessThanLastMonth:
     'Great job! You spent {{percentage}}% less than last month',
+  insightSpentMoreCycleToDate:
+    'You spent {{percentage}}% more vs. same point last month',
+  insightSpentLessCycleToDate:
+    'Great job! You spent {{percentage}}% less vs. same point last month',
   insightTopCategoryTitle: 'Top Category',
   insightTopCategoryMessage:
     '{{percentage}}% of your spending is on {{category}}',
@@ -585,4 +599,16 @@ export const en = {
   totalIncome: 'Total Income',
   netTotal: 'Net Total',
   totalTransfers: 'Total Transfers',
+  archived: 'Archived',
+  archive: 'Archive',
+  unarchive: 'Unarchive',
+  archivedAccounts: 'Archived Accounts',
+  archivedCategories: 'Archived Categories',
+  archiveAccount: 'Archive Account',
+  archiveAccountConfirm:
+    'Archive "{{name}}"? It will be hidden from active lists and new transactions, but all historical transactions will be preserved.',
+  cannotArchiveLastAccount: 'You must keep at least one active account.',
+  archiveCategory: 'Archive Category',
+  archiveCategoryConfirm:
+    'Archive "{{name}}"? It will be hidden when creating new transactions, but existing transactions and reports will keep it.',
 };

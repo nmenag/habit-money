@@ -8,6 +8,8 @@ export interface CategoriesSlice {
   addCategory: (category: Category) => void;
   editCategory: (category: Category) => void;
   deleteCategory: (id: string) => void;
+  archiveCategory: (id: string) => void;
+  unarchiveCategory: (id: string) => void;
   updateCategoriesOrder: (categories: Category[]) => void;
 }
 
@@ -40,7 +42,11 @@ export const createCategoriesSlice: StateCreator<
     set((state) => ({
       categories: [
         ...state.categories,
-        { ...category, displayOrder: displayOrder },
+        {
+          ...category,
+          displayOrder: displayOrder,
+          isArchived: Boolean(category.isArchived),
+        },
       ],
     }));
   },
@@ -60,7 +66,11 @@ export const createCategoriesSlice: StateCreator<
     set((state) => ({
       categories: state.categories.map((c) =>
         c.id === category.id
-          ? { ...category, displayOrder: c.displayOrder }
+          ? {
+              ...category,
+              displayOrder: c.displayOrder,
+              isArchived: Boolean(c.isArchived),
+            }
           : c,
       ),
     }));
@@ -71,6 +81,26 @@ export const createCategoriesSlice: StateCreator<
     db.runSync('DELETE FROM categories WHERE id = ?', [id ?? null]);
     set((state) => ({
       categories: state.categories.filter((c) => c.id !== id),
+    }));
+  },
+
+  archiveCategory: (id) => {
+    const db = getDb();
+    db.runSync('UPDATE categories SET isArchived = 1 WHERE id = ?', [id]);
+    set((state) => ({
+      categories: state.categories.map((c) =>
+        c.id === id ? { ...c, isArchived: true } : c,
+      ),
+    }));
+  },
+
+  unarchiveCategory: (id) => {
+    const db = getDb();
+    db.runSync('UPDATE categories SET isArchived = 0 WHERE id = ?', [id]);
+    set((state) => ({
+      categories: state.categories.map((c) =>
+        c.id === id ? { ...c, isArchived: false } : c,
+      ),
     }));
   },
 

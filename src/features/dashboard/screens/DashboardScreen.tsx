@@ -85,6 +85,11 @@ export const DashboardScreen = React.memo(() => {
   const { width } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
 
+  const activeAccounts = useMemo(
+    () => accounts.filter((a) => !a.isArchived),
+    [accounts],
+  );
+
   React.useEffect(() => {
     if (!dashboardReport) {
       refreshAnalytics();
@@ -111,7 +116,10 @@ export const DashboardScreen = React.memo(() => {
     const calendarExpenses = monthlyExpenses;
     const calendarIncome = monthlyIncome;
 
-    const totalBalance = accounts.reduce((sum, a) => sum + a.currentBalance, 0);
+    const totalBalance = activeAccounts.reduce(
+      (sum, a) => sum + a.currentBalance,
+      0,
+    );
     const recentTransactions = transactions.slice(0, 5);
 
     const activeRange = hasCurrentMonthData
@@ -148,6 +156,10 @@ export const DashboardScreen = React.memo(() => {
     const topCatPercent =
       monthlyExpenses > 0 ? (topCatAmount / monthlyExpenses) * 100 : 0;
 
+    const categoryInsight = dashboardReport.insights.find(
+      (i) => i.id === 'top-category' || i.id === 'category-growth',
+    );
+
     return {
       monthlyIncome,
       monthlyExpenses,
@@ -163,13 +175,14 @@ export const DashboardScreen = React.memo(() => {
       totalBalance,
       ratio,
       hasCurrentMonthData,
-      insightMessage: dashboardReport.insights[0]?.message,
+      activeRangeStartTime: activeRange.startDate.getTime(),
+      insightMessage: categoryInsight?.message,
       budgetedExpensesSum,
       unbudgetedExpensesSum,
     };
   }, [
     dashboardReport,
-    accounts,
+    activeAccounts,
     transactions,
     budgets,
     categories,
@@ -197,7 +210,7 @@ export const DashboardScreen = React.memo(() => {
       ...financialData,
       progressColor,
       progressMessage,
-      insight: insightMessage || t('insightKeepGoing'),
+      insight: insightMessage,
     };
   }, [financialData, theme, t]);
 
@@ -495,7 +508,7 @@ export const DashboardScreen = React.memo(() => {
 
           <Divider style={{ marginVertical: spacing.sm }} />
 
-          {accounts.slice(0, 3).map((acc, index) => (
+          {activeAccounts.slice(0, 3).map((acc, index) => (
             <View key={acc.id}>
               <TouchableOpacity
                 onPress={() =>
@@ -555,7 +568,7 @@ export const DashboardScreen = React.memo(() => {
                   {formatCurrency(acc.currentBalance, acc.currency)}
                 </Text>
               </TouchableOpacity>
-              {index < Math.min(accounts.length, 3) - 1 && <Divider />}
+              {index < Math.min(activeAccounts.length, 3) - 1 && <Divider />}
             </View>
           ))}
         </Card.Content>
@@ -763,8 +776,7 @@ export const DashboardScreen = React.memo(() => {
     </Animated.View>
   );
 
-  // Financial Insight Section
-  const insightSection = (
+  const insightSection = data.insight ? (
     <Animated.View entering={reducedMotion ? undefined : FadeIn.duration(180)}>
       <Card
         style={[
@@ -808,7 +820,7 @@ export const DashboardScreen = React.memo(() => {
         </Card.Content>
       </Card>
     </Animated.View>
-  );
+  ) : null;
 
   // Recent Transactions Section
   const recentTransactionsSection = (
@@ -843,6 +855,9 @@ export const DashboardScreen = React.memo(() => {
                 ? signedAdjAmount >= 0
                 : tr.type === 'income';
               const displayAmount = Math.abs(tr.amount);
+              const isPreviousCycle =
+                data.hasCurrentMonthData &&
+                new Date(tr.date).getTime() < data.activeRangeStartTime;
               const accentColor =
                 tr.type === 'transfer'
                   ? theme.colors.transfer
@@ -918,6 +933,7 @@ export const DashboardScreen = React.memo(() => {
                         {format(parseISO(tr.date), 'MMM dd, yyyy', {
                           locale: language === 'es' ? esLocale : enUS,
                         })}
+                        {isPreviousCycle ? ` · ${t('previousCycle')}` : ''}
                       </Text>
                     </View>
                     <Text

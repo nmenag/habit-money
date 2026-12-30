@@ -44,6 +44,14 @@ describe('InsightEngine', () => {
       savings: 0,
       savingsRate: 0,
     },
+    previousCalendarMonthFull: {
+      month: '2026-04',
+      income: 0,
+      expenses: 0,
+      adjustments: 0,
+      savings: 0,
+      savingsRate: 0,
+    },
     categoryExpenses: [],
     previousCategoryExpenses: [],
     previousCategoryIncomes: [],
@@ -54,6 +62,12 @@ describe('InsightEngine', () => {
     hasComparisonData: false,
     comparisonMode: 'none',
     absoluteDifference: 0,
+    isCycleToDate: false,
+    isEarlyCycle: false,
+    cycleElapsedDays: 15,
+    cycleTotalDays: 31,
+    previousCycleTotalDays: 30,
+    currentCycleSpendingDays: 5,
     insights: [],
   });
 
@@ -130,6 +144,20 @@ describe('InsightEngine', () => {
       expect(positive).toBeDefined();
       expect(positive?.level).toBe('positive');
     });
+
+    it('uses cycle-to-date copy when isCycleToDate is true', () => {
+      const report = createBaseReport();
+      report.hasComparisonData = true;
+      report.comparisonMode = 'absolute';
+      report.isCycleToDate = true;
+      report.absoluteDifference = -50000;
+
+      const insights = InsightEngine.generateInsights(report, 'en');
+      const positive = insights.find(
+        (i) => i.id === 'monthly-comparison-positive-abs',
+      );
+      expect(positive?.message).toContain('vs. same point last month');
+    });
   });
 
   describe('top category spending', () => {
@@ -143,6 +171,13 @@ describe('InsightEngine', () => {
           color: '#f44336',
           percentage: 60,
         },
+        {
+          categoryId: '2',
+          categoryName: 'Transport',
+          amount: 2667,
+          color: '#2196f3',
+          percentage: 40,
+        },
       ];
 
       const insights = InsightEngine.generateInsights(report, 'en');
@@ -151,6 +186,23 @@ describe('InsightEngine', () => {
       expect(topCat?.level).toBe('info');
       expect(topCat?.message).toContain('60%');
       expect(topCat?.message).toContain('Food');
+    });
+
+    it('does not generate top category insight when spending is in only one category', () => {
+      const report = createBaseReport();
+      report.categoryExpenses = [
+        {
+          categoryId: '1',
+          categoryName: 'Buys',
+          amount: 44600,
+          color: '#f44336',
+          percentage: 100,
+        },
+      ];
+
+      const insights = InsightEngine.generateInsights(report, 'en');
+      const topCat = insights.find((i) => i.id === 'top-category');
+      expect(topCat).toBeUndefined();
     });
   });
 
@@ -218,6 +270,16 @@ describe('InsightEngine', () => {
       expect(insights.some((i) => i.id === 'balance-positive')).toBe(true);
     });
 
+    it('does not generate balance-positive insight during early cycle', () => {
+      const report = createBaseReport();
+      report.isEarlyCycle = true;
+      report.currentCalendarMonth.income = 10377905;
+      report.currentCalendarMonth.expenses = 44600;
+
+      const insights = InsightEngine.generateInsights(report, 'en');
+      expect(insights.some((i) => i.id === 'balance-positive')).toBe(false);
+    });
+
     it('generates balance-negative insight when expenses > income', () => {
       const report = createBaseReport();
       report.currentCalendarMonth.income = 2000;
@@ -229,10 +291,16 @@ describe('InsightEngine', () => {
   });
 
   describe('spending projection', () => {
-    it('generates projection insight with previous month historical blend', () => {
+    it('generates projection insight with previous cycle historical blend using cycle days', () => {
+      jest.useFakeTimers().setSystemTime(new Date(2026, 11, 30, 12, 0, 0));
       const report = createBaseReport();
+      report.cycleElapsedDays = 10;
+      report.cycleTotalDays = 31;
+      report.previousCycleTotalDays = 30;
+      report.currentCycleSpendingDays = 4;
       report.currentCalendarMonth.expenses = 3000;
-      report.previousCalendarMonth.expenses = 6000;
+      report.previousCalendarMonth.expenses = 1000;
+      report.previousCalendarMonthFull.expenses = 6000;
 
       const insights = InsightEngine.generateInsights(report, 'en');
       const projection = insights.find((i) => i.id === 'spending-projection');
@@ -243,19 +311,36 @@ describe('InsightEngine', () => {
     it('generates projection insight without previous month data (current only)', () => {
       const report = createBaseReport();
       report.currentCalendarMonth.expenses = 3000;
-      report.previousCalendarMonth.expenses = 0;
+      report.previousCalendarMonthFull.expenses = 0;
 
       const insights = InsightEngine.generateInsights(report, 'en');
       const projection = insights.find((i) => i.id === 'spending-projection');
       expect(projection).toBeDefined();
     });
 
-    it('does not generate projection when currentDay < 7 and no previous data', () => {
-      // Set date to 3rd day of the month
-      jest.useFakeTimers().setSystemTime(new Date(2026, 4, 3, 12, 0, 0));
+    it('does not generate projection when cycleElapsedDays < 7 even if previous cycle data exists', () => {
+      jest.useFakeTimers().setSystemTime(new Date(2026, 11, 30, 12, 0, 0));
       const report = createBaseReport();
-      report.currentCalendarMonth.expenses = 500;
-      report.previousCalendarMonth.expenses = 0;
+      report.isEarlyCycle = true;
+      report.cycleElapsedDays = 1;
+      report.cycleTotalDays = 31;
+      report.previousCycleTotalDays = 30;
+      report.currentCycleSpendingDays = 1;
+      report.currentCalendarMonth.expenses = 44600;
+      report.previousCalendarMonthFull.expenses = 8378081;
+
+      const insights = InsightEngine.generateInsights(report, 'en');
+      expect(insights.some((i) => i.id === 'spending-projection')).toBe(false);
+    });
+
+    it('does not generate projection when currentCycleSpendingDays < 3 even if cycleElapsedDays >= 7', () => {
+      const report = createBaseReport();
+      report.cycleElapsedDays = 10;
+      report.cycleTotalDays = 31;
+      report.previousCycleTotalDays = 30;
+      report.currentCycleSpendingDays = 2;
+      report.currentCalendarMonth.expenses = 44600;
+      report.previousCalendarMonthFull.expenses = 8378081;
 
       const insights = InsightEngine.generateInsights(report, 'en');
       expect(insights.some((i) => i.id === 'spending-projection')).toBe(false);

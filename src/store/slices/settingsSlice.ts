@@ -110,12 +110,16 @@ export const createSettingsSlice: StateCreator<
   loadData: () => {
     const db = getDb();
 
-    const accounts = db.getAllSync<Account>(
-      'SELECT id, name, type, initialBalance, currentBalance, color, currency, displayOrder FROM accounts ORDER BY displayOrder ASC, name ASC',
-    );
-    const categories = db.getAllSync<Category>(
-      'SELECT id, name, type, icon, color, displayOrder FROM categories ORDER BY displayOrder ASC, name ASC',
-    );
+    const accounts = db
+      .getAllSync<Account>(
+        'SELECT id, name, type, initialBalance, currentBalance, color, currency, displayOrder, isArchived FROM accounts ORDER BY displayOrder ASC, name ASC',
+      )
+      .map((row) => ({ ...row, isArchived: Boolean(row.isArchived) }));
+    const categories = db
+      .getAllSync<Category>(
+        'SELECT id, name, type, icon, color, displayOrder, isArchived FROM categories ORDER BY displayOrder ASC, name ASC',
+      )
+      .map((row) => ({ ...row, isArchived: Boolean(row.isArchived) }));
 
     const twoMonthsAgo = new Date();
     twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
@@ -412,8 +416,9 @@ export const createSettingsSlice: StateCreator<
         const { language, cycleStartDay } = get();
 
         const now = new Date();
+        const currentCycleRange = getMonthRange(cycleStartDay, now);
         const currentMonthStart = getLocalDateString(
-          getMonthRange(cycleStartDay, now).startDate,
+          currentCycleRange.startDate,
         );
         const hasCurrentMonthData = get().transactions.some(
           (t) =>
@@ -440,11 +445,18 @@ export const createSettingsSlice: StateCreator<
           }
         }
 
-        const last30DaysRange = getLast30DaysRange();
+        const dashboardRange = hasCurrentMonthData
+          ? currentCycleRange
+          : getLast30DaysRange();
+        const isSameRange =
+          activeRange.type === dashboardRange.type &&
+          activeRange.startDate.getTime() ===
+            dashboardRange.startDate.getTime() &&
+          activeRange.endDate.getTime() === dashboardRange.endDate.getTime();
         let report;
         let dReport;
 
-        if (activeRange.type === 'last30Days') {
+        if (isSameRange) {
           report = await AnalyticsManager.generateFullReport(
             language,
             activeRange,
@@ -460,7 +472,7 @@ export const createSettingsSlice: StateCreator<
             ),
             AnalyticsManager.generateFullReport(
               language,
-              last30DaysRange,
+              dashboardRange,
               cycleStartDay,
             ),
           ]);

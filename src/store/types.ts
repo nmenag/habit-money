@@ -13,6 +13,7 @@ export interface Account {
   color?: string | null;
   currency: string;
   displayOrder: number;
+  isArchived?: boolean;
 }
 
 export interface Category {
@@ -22,6 +23,7 @@ export interface Category {
   icon?: string | null;
   color?: string | null;
   displayOrder: number;
+  isArchived?: boolean;
 }
 
 export interface Budget {

@@ -31,9 +31,15 @@ export const initDb = () => {
         currentBalance REAL NOT NULL,
         color TEXT,
         currency TEXT NOT NULL DEFAULT 'COP',
-        displayOrder INTEGER DEFAULT 0
+        displayOrder INTEGER DEFAULT 0,
+        isArchived INTEGER NOT NULL DEFAULT 0
       );
     `);
+    try {
+      db.execSync(
+        'ALTER TABLE accounts ADD COLUMN isArchived INTEGER NOT NULL DEFAULT 0;',
+      );
+    } catch {}
   } catch (e) {
     console.error('Error creating accounts table:', e);
   }
@@ -46,9 +52,15 @@ export const initDb = () => {
         type TEXT DEFAULT 'expense',
         icon TEXT DEFAULT 'tag',
         color TEXT,
-        displayOrder INTEGER DEFAULT 0
+        displayOrder INTEGER DEFAULT 0,
+        isArchived INTEGER NOT NULL DEFAULT 0
       );
     `);
+    try {
+      db.execSync(
+        'ALTER TABLE categories ADD COLUMN isArchived INTEGER NOT NULL DEFAULT 0;',
+      );
+    } catch {}
 
     db.execSync(
       "UPDATE categories SET icon = 'tag' WHERE icon IS NULL OR icon = '';",
