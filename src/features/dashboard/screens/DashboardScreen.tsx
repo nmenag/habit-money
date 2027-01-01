@@ -30,6 +30,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getValidCategoryIcon } from '../../../constants';
 import { useStore, useTranslation } from '../../../store/useStore';
 import { AppTheme, spacing } from '../../../theme/theme';
+import { getReadableAccentColor } from '../../../utils/colorUtils';
 import { fontScale, moderateScale } from '../../../utils/responsive';
 import {
   getAdjustmentSignedAmount,
@@ -721,24 +722,33 @@ export const DashboardScreen = React.memo(() => {
                   {t('topSpendingCategory').toUpperCase()}
                 </Text>
                 <View style={[styles.row, { marginTop: spacing.xs }]}>
-                  <Avatar.Icon
-                    size={36}
-                    icon={getValidCategoryIcon(data.topCategory.icon)}
-                    style={{
-                      backgroundColor: addAlpha(
-                        data.topCategory.color || theme.colors.primary,
-                        0.09,
-                        '#22C55E',
-                      ),
-                      borderColor: addAlpha(
-                        data.topCategory.color || theme.colors.primary,
-                        0.2,
-                        '#22C55E',
-                      ),
-                      borderWidth: 1,
-                    }}
-                    color={data.topCategory.color || theme.colors.primary}
-                  />
+                  {(() => {
+                    const topCategoryColor = getReadableAccentColor(
+                      data.topCategory.color || theme.colors.primary,
+                      theme.colors.surface,
+                      theme.colors.onSurface,
+                    );
+                    return (
+                      <Avatar.Icon
+                        size={36}
+                        icon={getValidCategoryIcon(data.topCategory.icon)}
+                        style={{
+                          backgroundColor: addAlpha(
+                            topCategoryColor,
+                            0.09,
+                            '#22C55E',
+                          ),
+                          borderColor: addAlpha(
+                            topCategoryColor,
+                            0.2,
+                            '#22C55E',
+                          ),
+                          borderWidth: 1,
+                        }}
+                        color={topCategoryColor}
+                      />
+                    );
+                  })()}
                   <View style={{ marginLeft: 12, flex: 1 }}>
                     <Text
                       style={[
@@ -847,7 +857,11 @@ export const DashboardScreen = React.memo(() => {
           {data.recentTransactions.length > 0 ? (
             data.recentTransactions.map((tr, index) => {
               const cat = categories.find((c) => c.id === tr.categoryId);
-              const isAdjustment = isAdjustmentTransaction(tr);
+              const isAdjustment =
+                isAdjustmentTransaction(tr) ||
+                Boolean(
+                  tr.note && translateName(tr.note) === t('balanceAdjustment'),
+                );
               const signedAdjAmount = isAdjustment
                 ? getAdjustmentSignedAmount(tr)
                 : 0;
@@ -858,7 +872,10 @@ export const DashboardScreen = React.memo(() => {
               const isPreviousCycle =
                 data.hasCurrentMonthData &&
                 new Date(tr.date).getTime() < data.activeRangeStartTime;
-              const accentColor =
+              const accountCurrency = accounts.find(
+                (a) => a.id === tr.accountId,
+              )?.currency;
+              const rawAccentColor =
                 tr.type === 'transfer'
                   ? theme.colors.transfer
                   : isAdjustment
@@ -867,13 +884,30 @@ export const DashboardScreen = React.memo(() => {
                       (tr.type === 'income'
                         ? theme.colors.income
                         : theme.colors.error);
+              const accentColor = getReadableAccentColor(
+                rawAccentColor,
+                theme.colors.surface,
+                theme.colors.onSurface,
+              );
+              const displayTitle =
+                tr.type === 'transfer'
+                  ? t('transfer')
+                  : isAdjustment
+                    ? t('balanceAdjustment')
+                    : cat?.name
+                      ? translateName(cat.name)
+                      : t('uncategorized');
+              const formattedDate = format(parseISO(tr.date), 'MMM d, yyyy', {
+                locale: language === 'es' ? esLocale : enUS,
+              });
+              const subtitle = `${formattedDate}${tr.note ? ` • ${translateName(tr.note)}` : ''}${isPreviousCycle ? ` · ${t('previousCycle')}` : ''}`;
               return (
                 <View key={tr.id}>
                   <TouchableOpacity
                     onPress={() => safeNavigate('/(tabs)/transactions')}
                     activeOpacity={0.7}
                     style={[styles.transactionRow, { paddingVertical: 12 }]}
-                    accessibilityLabel={`${isAdjustment ? t('balanceAdjustment') : tr.note || translateName(cat?.name || 'Other')}, ${tr.type === 'transfer' ? '' : isPositiveTx ? '+' : '-'}${formatCurrency(displayAmount)}, ${format(parseISO(tr.date), 'MMM dd', { locale: language === 'es' ? esLocale : enUS })}`}
+                    accessibilityLabel={`${displayTitle}, ${tr.type === 'transfer' ? '' : isPositiveTx ? '+' : '-'}${formatCurrency(displayAmount, accountCurrency)}, ${formattedDate}`}
                     accessibilityRole="button"
                   >
                     <Avatar.Icon
@@ -917,23 +951,16 @@ export const DashboardScreen = React.memo(() => {
                         ]}
                         numberOfLines={1}
                       >
-                        {isAdjustment
-                          ? t('balanceAdjustment')
-                          : tr.note ||
-                            (tr.type === 'transfer'
-                              ? t('transfer')
-                              : translateName(cat?.name || 'Other'))}
+                        {displayTitle}
                       </Text>
                       <Text
                         style={[
                           styles.transactionDate,
                           { color: theme.colors.onSurfaceVariant },
                         ]}
+                        numberOfLines={1}
                       >
-                        {format(parseISO(tr.date), 'MMM dd, yyyy', {
-                          locale: language === 'es' ? esLocale : enUS,
-                        })}
-                        {isPreviousCycle ? ` · ${t('previousCycle')}` : ''}
+                        {subtitle}
                       </Text>
                     </View>
                     <Text
@@ -952,7 +979,7 @@ export const DashboardScreen = React.memo(() => {
                       adjustsFontSizeToFit
                     >
                       {tr.type === 'transfer' ? '' : isPositiveTx ? '+' : '-'}
-                      {formatCurrency(displayAmount)}
+                      {formatCurrency(displayAmount, accountCurrency)}
                     </Text>
                   </TouchableOpacity>
                   {index < data.recentTransactions.length - 1 && <Divider />}

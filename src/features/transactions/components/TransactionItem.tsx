@@ -11,6 +11,7 @@ import {
 } from '../../../store/useStore';
 import { spacing, AppTheme } from '../../../theme/theme';
 import { getValidCategoryIcon } from '../../../constants';
+import { getReadableAccentColor } from '../../../utils/colorUtils';
 import {
   getAdjustmentSignedAmount,
   isAdjustmentTransaction,
@@ -151,7 +152,11 @@ export const TransactionItem: React.FC<Props> = memo(
           );
         }
 
-        const accentColor = category?.color || theme.colors.primary;
+        const accentColor = getReadableAccentColor(
+          category?.color || theme.colors.primary,
+          theme.colors.surface,
+          theme.colors.onSurface,
+        );
         const iconName =
           getValidCategoryIcon(category?.icon) || (isIncome ? 'plus' : 'minus');
 
