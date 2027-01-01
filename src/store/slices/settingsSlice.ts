@@ -8,6 +8,14 @@ import { AnalyticsReport } from '../../features/insights/services/types';
 import { getLocalDateString } from '../../utils/dateUtils';
 import { getLast30DaysRange, getMonthRange } from '../../utils/dateFilters';
 import { formatCurrency as formatCurrencyUtil } from '../../utils/formatters';
+import {
+  CurrencyPrecisionMap,
+  getCurrencyPrecision,
+  getCurrencySymbol,
+  getDefaultCurrencyPrecision,
+  isValidCurrencyPrecision,
+  sanitizeCurrencyPrecisions,
+} from '../../utils/currency';
 import { Account, Category, Transaction } from '../types';
 import { useFilterStore } from '../useFilterStore';
 import type { AppStore } from '../useStore';
@@ -18,48 +26,25 @@ import { isAdjustmentTransaction } from '../../utils/transactionUtils';
 let analyticsDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let analyticsRequestSeq = 0;
 
-const CURRENCY_SYMBOLS: Record<string, string> = {
-  USD: '$',
-  EUR: '€',
-  GBP: '£',
-  MXN: '$',
-  COP: '$',
-  PEN: 'S/',
-  CLP: '$',
-  CAD: '$',
-  AUD: '$',
-  NZD: '$',
-  ARS: '$',
-  BOB: 'Bs.',
-  CRC: '₡',
-  CUP: '$',
-  DOP: 'RD$',
-  GTQ: 'Q',
-  HNL: 'L',
-  NIO: 'C$',
-  PYG: '₲',
-  UYU: '$U',
-  VES: 'Bs.S',
-  XAF: 'FCFA',
-  INR: '₹',
-  ZAR: 'R',
-  SGD: 'S$',
-  PHP: '₱',
-  NGN: '₦',
-  PKR: '₨',
-  JMD: 'J$',
-  BSD: 'B$',
-  TTD: 'TT$',
-  BZD: 'BZ$',
-  BBD: 'Bds$',
-  KES: 'KSh',
-  GHS: '₵',
-};
+const createFormatCurrency =
+  (
+    defaultCurrency: string,
+    language: Language,
+    currencyPrecisions: CurrencyPrecisionMap,
+  ): ((amount: number, currencyCode?: string) => string) =>
+  (amount, currencyCode) =>
+    formatCurrencyUtil(
+      amount,
+      currencyCode || defaultCurrency,
+      language,
+      currencyPrecisions,
+    );
 
 export interface SettingsSlice {
   language: Language;
   currency: string;
   currencySymbol: string;
+  currencyPrecisions: CurrencyPrecisionMap;
   themePreference: 'light' | 'dark' | 'system';
   cycleStartDay: number;
   isLoaded: boolean;
@@ -78,6 +63,8 @@ export interface SettingsSlice {
   setNotificationsEnabled: (enabled: boolean) => void;
   setNotificationTime: (time: string) => void;
   setCurrency: (currency: string) => void;
+  setCurrencyPrecision: (currencyCode: string, precision: number) => void;
+  getCurrencyPrecision: (currencyCode?: string) => number;
   setPremium: (isPremium: boolean) => void;
   setAppLockEnabled: (enabled: boolean) => Promise<void>;
   completeOnboarding: (lang: Language, currency: string) => void;
@@ -96,6 +83,7 @@ export const createSettingsSlice: StateCreator<
   language: 'en',
   currency: 'COP',
   currencySymbol: '$',
+  currencyPrecisions: {},
   themePreference: 'system',
   cycleStartDay: 1,
   isLoaded: false,
@@ -134,6 +122,7 @@ export const createSettingsSlice: StateCreator<
     );
 
     let currencySetting;
+    let currencyPrecisionsSetting;
     let languageSetting;
     let premiumSetting;
     let themeSetting;
@@ -170,6 +159,9 @@ export const createSettingsSlice: StateCreator<
       txCountSetting = db.getFirstSync<{ count: number }>(
         'SELECT COUNT(*) as count FROM transactions',
       );
+      currencyPrecisionsSetting = db.getFirstSync<{ val: string }>(
+        "SELECT val FROM settings WHERE id = 'currencyPrecisions'",
+      );
     } catch (e) {
       console.warn('Could not load settings from DB:', e);
     }
@@ -205,13 +197,24 @@ export const createSettingsSlice: StateCreator<
       Math.min(31, isNaN(parsedCycleDay) ? 1 : parsedCycleDay),
     );
 
+    const resolvedCurrency = currencySetting?.val || 'COP';
+    const loadedPrecisions = sanitizeCurrencyPrecisions(
+      currencyPrecisionsSetting?.val,
+    );
+
     set({
       accounts,
       transactions,
       categories,
       language: finalLanguage,
-      currency: currencySetting?.val || 'COP',
-      currencySymbol: CURRENCY_SYMBOLS[currencySetting?.val || 'COP'] || '$',
+      currency: resolvedCurrency,
+      currencySymbol: getCurrencySymbol(resolvedCurrency),
+      currencyPrecisions: loadedPrecisions,
+      formatCurrency: createFormatCurrency(
+        resolvedCurrency,
+        finalLanguage,
+        loadedPrecisions,
+      ),
       themePreference:
         (themeSetting?.val as 'light' | 'dark' | 'system') || 'system',
       cycleStartDay,
@@ -229,7 +232,11 @@ export const createSettingsSlice: StateCreator<
   },
 
   setLanguage: (lang) => {
-    set({ language: lang });
+    const { currency, currencyPrecisions } = get();
+    set({
+      language: lang,
+      formatCurrency: createFormatCurrency(currency, lang, currencyPrecisions),
+    });
     try {
       const db = getDb();
       db.runSync('INSERT OR REPLACE INTO settings (id, val) VALUES (?, ?)', [
@@ -298,22 +305,82 @@ export const createSettingsSlice: StateCreator<
   },
 
   setCurrency: (currency) => {
-    const currencySymbol = CURRENCY_SYMBOLS[currency] || '$';
-    set({ currency, currencySymbol });
+    const normalizedCode = currency.trim().toUpperCase();
+    const currencySymbol = getCurrencySymbol(normalizedCode);
+    const { language, currencyPrecisions } = get();
+    const hasCustom = Object.prototype.hasOwnProperty.call(
+      currencyPrecisions,
+      normalizedCode,
+    );
+    const nextPrecisions = hasCustom
+      ? currencyPrecisions
+      : {
+          ...currencyPrecisions,
+          [normalizedCode]: getDefaultCurrencyPrecision(normalizedCode),
+        };
+    set({
+      currency: normalizedCode,
+      currencySymbol,
+      currencyPrecisions: nextPrecisions,
+      formatCurrency: createFormatCurrency(
+        normalizedCode,
+        language,
+        nextPrecisions,
+      ),
+    });
 
     try {
       const db = getDb();
       db.withTransactionSync(() => {
         db.runSync('INSERT OR REPLACE INTO settings (id, val) VALUES (?, ?)', [
           'currency',
-          currency,
+          normalizedCode,
         ]);
-        db.runSync('UPDATE accounts SET currency = ?', [currency]);
+        if (!hasCustom) {
+          db.runSync(
+            'INSERT OR REPLACE INTO settings (id, val) VALUES (?, ?)',
+            ['currencyPrecisions', JSON.stringify(nextPrecisions)],
+          );
+        }
+        db.runSync('UPDATE accounts SET currency = ?', [normalizedCode]);
       });
       get().loadData();
     } catch (error) {
       console.error('setCurrency DB Error:', error);
     }
+  },
+
+  setCurrencyPrecision: (currencyCode, precision) => {
+    if (!isValidCurrencyPrecision(precision)) {
+      return;
+    }
+    const normalizedCode = currencyCode.trim().toUpperCase();
+    const { currency, language, currencyPrecisions } = get();
+    const nextPrecisions: CurrencyPrecisionMap = {
+      ...currencyPrecisions,
+      [normalizedCode]: precision,
+    };
+    set({
+      currencyPrecisions: nextPrecisions,
+      formatCurrency: createFormatCurrency(currency, language, nextPrecisions),
+    });
+
+    try {
+      const db = getDb();
+      db.runSync('INSERT OR REPLACE INTO settings (id, val) VALUES (?, ?)', [
+        'currencyPrecisions',
+        JSON.stringify(nextPrecisions),
+      ]);
+      get().refreshAnalytics();
+      triggerWidgetUpdate();
+    } catch (error) {
+      console.error('setCurrencyPrecision DB Error:', error);
+    }
+  },
+
+  getCurrencyPrecision: (currencyCode) => {
+    const { currency, currencyPrecisions } = get();
+    return getCurrencyPrecision(currencyCode || currency, currencyPrecisions);
   },
 
   setPremium: (isPremium) => {
@@ -336,6 +403,7 @@ export const createSettingsSlice: StateCreator<
 
   completeOnboarding: (lang, currency) => {
     try {
+      const normalizedCode = currency.trim().toUpperCase();
       const db = getDb();
       db.runSync('INSERT OR REPLACE INTO settings (id, val) VALUES (?, ?)', [
         'isFirstLaunch',
@@ -347,13 +415,40 @@ export const createSettingsSlice: StateCreator<
       ]);
       db.runSync('INSERT OR REPLACE INTO settings (id, val) VALUES (?, ?)', [
         'currency',
-        currency,
+        normalizedCode,
       ]);
 
-      const currencySymbol = CURRENCY_SYMBOLS[currency] || '$';
-      set({ language: lang, currency, currencySymbol, isFirstLaunch: false });
+      const currentPrecisions = get().currencyPrecisions;
+      const hasCustom = Object.prototype.hasOwnProperty.call(
+        currentPrecisions,
+        normalizedCode,
+      );
+      const nextPrecisions = hasCustom
+        ? currentPrecisions
+        : {
+            ...currentPrecisions,
+            [normalizedCode]: getDefaultCurrencyPrecision(normalizedCode),
+          };
+      db.runSync('INSERT OR REPLACE INTO settings (id, val) VALUES (?, ?)', [
+        'currencyPrecisions',
+        JSON.stringify(nextPrecisions),
+      ]);
 
-      db.runSync('UPDATE accounts SET currency = ?', [currency]);
+      const currencySymbol = getCurrencySymbol(normalizedCode);
+      set({
+        language: lang,
+        currency: normalizedCode,
+        currencySymbol,
+        currencyPrecisions: nextPrecisions,
+        formatCurrency: createFormatCurrency(
+          normalizedCode,
+          lang,
+          nextPrecisions,
+        ),
+        isFirstLaunch: false,
+      });
+
+      db.runSync('UPDATE accounts SET currency = ?', [normalizedCode]);
       get().loadData();
     } catch (error) {
       console.error('completeOnboarding DB Error:', error);
@@ -362,11 +457,12 @@ export const createSettingsSlice: StateCreator<
   },
 
   formatCurrency: (amount, currencyCode) => {
-    const { language, currency: defaultCurrency } = get();
+    const { language, currency: defaultCurrency, currencyPrecisions } = get();
     return formatCurrencyUtil(
       amount,
       currencyCode || defaultCurrency,
       language,
+      currencyPrecisions,
     );
   },
 
@@ -413,7 +509,7 @@ export const createSettingsSlice: StateCreator<
 
     analyticsDebounceTimer = setTimeout(async () => {
       try {
-        const { language, cycleStartDay } = get();
+        const { language, cycleStartDay, currency, currencyPrecisions } = get();
 
         const now = new Date();
         const currentCycleRange = getMonthRange(cycleStartDay, now);
@@ -461,6 +557,8 @@ export const createSettingsSlice: StateCreator<
             language,
             activeRange,
             cycleStartDay,
+            currency,
+            currencyPrecisions,
           );
           dReport = report;
         } else {
@@ -469,11 +567,15 @@ export const createSettingsSlice: StateCreator<
               language,
               activeRange,
               cycleStartDay,
+              currency,
+              currencyPrecisions,
             ),
             AnalyticsManager.generateFullReport(
               language,
               dashboardRange,
               cycleStartDay,
+              currency,
+              currencyPrecisions,
             ),
           ]);
         }

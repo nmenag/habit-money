@@ -37,16 +37,22 @@ describe('formatters', () => {
       expect(formatCurrency(45000, 'XAF', 'en')).toBe('FCFA 45,000');
     });
 
-    it('formats decimal currencies with 2 decimal places in English and Spanish', () => {
+    it('formats decimal currencies with configured decimal places in English and Spanish', () => {
       expect(formatCurrency(1234.5, 'USD', 'en')).toBe('$ 1,234.50');
-      expect(formatCurrency(1234.5, 'EUR', 'es')).toMatch(
-        /€\s+(1[.\s]?)?234,50/,
-      );
+      expect(formatCurrency(1234.56, 'USD', 'en')).toBe('$ 1,234.56');
+      expect(formatCurrency(1234.5, 'EUR', 'es')).toBe('€ 1.234,50');
       expect(formatCurrency(99.99, 'GBP', 'en')).toBe('£ 99.99');
-      expect(formatCurrency(150.75, 'PEN', 'es')).toMatch(/S\/\s+150,75/);
+      expect(formatCurrency(150.75, 'PEN', 'es')).toBe('S/ 150,75');
     });
 
-    it('supports various regional currency codes', () => {
+    it('formats 2-decimal and 0-decimal currencies accurately', () => {
+      expect(formatCurrency(1000, 'JPY', 'en')).toBe('¥ 1,000');
+      expect(formatCurrency(12.345, 'KWD', 'en')).toBe('KD 12.35');
+      expect(formatCurrency(12.5, 'KWD', 'en')).toBe('KD 12.50');
+      expect(formatCurrency(12, 'KWD', 'en')).toBe('KD 12.00');
+    });
+
+    it('supports various regional currency codes with 2 decimals by default', () => {
       expect(formatCurrency(100, 'MXN')).toBe('$ 100.00');
       expect(formatCurrency(100, 'CAD')).toBe('$ 100.00');
       expect(formatCurrency(100, 'AUD')).toBe('$ 100.00');
@@ -66,7 +72,7 @@ describe('formatters', () => {
       expect(formatCurrency(100, 'SGD')).toBe('S$ 100.00');
       expect(formatCurrency(100, 'PHP')).toBe('₱ 100.00');
       expect(formatCurrency(100, 'NGN')).toBe('₦ 100.00');
-      expect(formatCurrency(100, 'PKR')).toBe('₨ 100.00');
+      expect(formatCurrency(100, 'PKR')).toBe('₨ 100');
       expect(formatCurrency(100, 'JMD')).toBe('J$ 100.00');
       expect(formatCurrency(100, 'BSD')).toBe('B$ 100.00');
       expect(formatCurrency(100, 'TTD')).toBe('TT$ 100.00');

@@ -19,7 +19,12 @@ import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { useSubmissionLock } from '../../../shared/hooks/useSubmissionLock';
 import { useModalRouteLock } from '../../../utils/navigationUtils';
 import { COLORS, getValidCategoryIcon } from '../../../constants';
-import { formatNumber } from '../../../utils/formatters';
+import {
+  CurrencyInputError,
+  formatAmountForInput,
+  getCurrencyPrecision,
+  processCurrencyInput,
+} from '../../../utils/currency';
 import { BannerAdComponent } from '../../../shared/components/BannerAdComponent';
 import { AppTheme } from '../../../theme/theme';
 import { fontScale } from '../../../utils/responsive';
@@ -56,6 +61,7 @@ export const AddBudgetScreen = () => {
   const transactions = useStore((state) => state.transactions);
   const categories = useStore((state) => state.categories);
   const currency = useStore((state) => state.currency);
+  const currencyPrecisions = useStore((state) => state.currencyPrecisions);
   const { t, language, translateName } = useTranslation();
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);
@@ -67,11 +73,19 @@ export const AddBudgetScreen = () => {
     `${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 9)}`,
   );
 
+  const currencyPrecision = getCurrencyPrecision(currency, currencyPrecisions);
   const [menuOpen, setMenuOpen] = useState(false);
   const [displayAmount, setDisplayAmount] = useState(
-    editingBudget ? formatNumber(editingBudget.amount, language) : '',
+    editingBudget
+      ? formatAmountForInput(editingBudget.amount, currency, language, {
+          customPrecisions: currencyPrecisions,
+        })
+      : '',
   );
   const [amount, setAmount] = useState(editingBudget?.amount || 0);
+  const [amountError, setAmountError] = useState<CurrencyInputError | null>(
+    null,
+  );
   const [color, setColor] = useState(editingBudget?.color || COLORS[0]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(
     editingBudget?.categoryId || null,
@@ -165,16 +179,16 @@ export const AddBudgetScreen = () => {
   };
 
   const handleAmountChange = (text: string) => {
-    const onlyDigits = text.replace(/\D/g, '');
-    if (onlyDigits === '') {
-      setDisplayAmount('');
-      setAmount(0);
-      return;
-    }
-    const num = parseInt(onlyDigits, 10);
-    setAmount(num);
-    const separator = language === 'es' ? '.' : ',';
-    setDisplayAmount(onlyDigits.replace(/\B(?=(\d{3})+(?!\d))/g, separator));
+    const result = processCurrencyInput(
+      text,
+      displayAmount,
+      currency,
+      language,
+      { customPrecisions: currencyPrecisions },
+    );
+    setDisplayAmount(result.displayValue);
+    setAmount(result.numericValue);
+    setAmountError(result.isValid ? null : (result.errorReason ?? null));
   };
 
   return (
@@ -262,7 +276,9 @@ export const AddBudgetScreen = () => {
                 <RNTextInput
                   value={displayAmount}
                   onChangeText={handleAmountChange}
-                  keyboardType="decimal-pad"
+                  keyboardType={
+                    currencyPrecision > 0 ? 'decimal-pad' : 'number-pad'
+                  }
                   placeholder={isAmountFocused ? '' : '0'}
                   placeholderTextColor={theme.colors.outlineVariant}
                   style={[
@@ -286,6 +302,7 @@ export const AddBudgetScreen = () => {
                   onPress={() => {
                     setDisplayAmount('');
                     setAmount(0);
+                    setAmountError(null);
                   }}
                   style={styles.amountClearBtn}
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
@@ -298,6 +315,23 @@ export const AddBudgetScreen = () => {
                 </TouchableOpacity>
               )}
             </View>
+            {amountError && (
+              <Text
+                variant="labelSmall"
+                style={{
+                  color: activeColors.text,
+                  marginTop: 6,
+                  textAlign: 'center',
+                }}
+              >
+                {amountError === 'decimals_not_allowed'
+                  ? t('decimalsNotAllowed')
+                  : t('maxDecimalsExceeded').replace(
+                      '{{count}}',
+                      String(currencyPrecision),
+                    )}
+              </Text>
+            )}
           </View>
 
           <View style={styles.fieldContainer}>
@@ -438,6 +472,23 @@ export const AddBudgetScreen = () => {
                 );
               })}
             </View>
+            {amountError && (
+              <Text
+                variant="labelSmall"
+                style={{
+                  color: activeColors.text,
+                  marginTop: 6,
+                  textAlign: 'center',
+                }}
+              >
+                {amountError === 'decimals_not_allowed'
+                  ? t('decimalsNotAllowed')
+                  : t('maxDecimalsExceeded').replace(
+                      '{{count}}',
+                      String(currencyPrecision),
+                    )}
+              </Text>
+            )}
           </View>
         </View>
 

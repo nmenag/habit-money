@@ -4,6 +4,7 @@ import { getDb } from '../../db/schema';
 import { Account, Budget, Transaction, TransactionType } from '../types';
 import type { AppStore } from '../useStore';
 import { ProductAnalyticsService } from '../../services/ProductAnalyticsService';
+import { getStoragePrecision } from '../../utils/currency';
 import {
   buildConvertedAdjustmentTransaction,
   canConvertAdjustmentTo,
@@ -41,6 +42,12 @@ const recalculateAccountsInDb = (
   const updatedAccounts: Account[] = [];
 
   for (const accId of uniqueIds) {
+    const accRow = db.getFirstSync<{ currency?: string }>(
+      'SELECT currency FROM accounts WHERE id = ?',
+      [accId],
+    );
+    const precision = getStoragePrecision(accRow?.currency || 'COP');
+
     db.runSync(
       `UPDATE accounts
        SET currentBalance = ROUND(
@@ -58,10 +65,10 @@ const recalculateAccountsInDb = (
            FROM transactions
            WHERE accountId = accounts.id OR toAccountId = accounts.id
          ), 0),
-         2
+         ?
        )
        WHERE id = ?`,
-      [accId],
+      [precision, accId],
     );
 
     const row = db.getFirstSync<Account>(
@@ -74,6 +81,22 @@ const recalculateAccountsInDb = (
   }
 
   return updatedAccounts;
+};
+
+const resolveAccountCurrency = (
+  db: SQLiteDatabase,
+  accountId: string,
+  accounts: Account[],
+): string | undefined => {
+  const inMemory = accounts.find((a) => a.id === accountId)?.currency;
+  if (inMemory) {
+    return inMemory;
+  }
+  const row = db.getFirstSync<{ currency?: string }>(
+    'SELECT currency FROM accounts WHERE id = ?',
+    [accountId],
+  );
+  return row?.currency;
 };
 
 const mergeUpdatedAccounts = (
@@ -140,9 +163,14 @@ export const createTransactionsSlice: StateCreator<
     }
 
     const db = getDb();
+    const accountCurrency = resolveAccountCurrency(
+      db,
+      transaction.accountId,
+      get().accounts,
+    );
     const normalizedTx: Transaction = {
       ...transaction,
-      amount: roundCurrency(transaction.amount),
+      amount: roundCurrency(transaction.amount, accountCurrency),
       categoryId: transaction.categoryId ?? null,
       budgetId: transaction.budgetId ?? null,
       note: transaction.note ?? null,
@@ -269,17 +297,30 @@ export const createTransactionsSlice: StateCreator<
           }
         }
 
+        const targetAccountCurrency = resolveAccountCurrency(
+          db,
+          transaction.accountId,
+          get().accounts,
+        );
+
         normalizedTransaction = isConvertingFromAdjustment
           ? {
               ...transaction,
               accountId: oldTransaction.accountId,
-              amount: roundCurrency(Math.abs(oldTransaction.amount)),
+              amount: roundCurrency(
+                Math.abs(oldTransaction.amount),
+                resolveAccountCurrency(
+                  db,
+                  oldTransaction.accountId,
+                  get().accounts,
+                ),
+              ),
               note: sanitizeConvertedNote(transaction.note),
               toAccountId: null,
             }
           : {
               ...transaction,
-              amount: roundCurrency(transaction.amount),
+              amount: roundCurrency(transaction.amount, targetAccountCurrency),
               categoryId: transaction.categoryId ?? null,
               budgetId: transaction.budgetId ?? null,
               note: transaction.note ?? null,
@@ -388,8 +429,15 @@ export const createTransactionsSlice: StateCreator<
       }
 
       if (hasOverride) {
+        const targetAccId = input.accountId || existingTx.accountId;
+        const targetAccCurrency = resolveAccountCurrency(
+          db,
+          targetAccId,
+          get().accounts,
+        );
         const resolvedAmount = roundCurrency(
           Math.abs(input.amount ?? getAdjustmentSignedAmount(existingTx)),
+          targetAccCurrency,
         );
         if (resolvedAmount <= 0) {
           console.error(

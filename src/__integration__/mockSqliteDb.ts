@@ -40,7 +40,10 @@ export const createStatefulMockDb = (
         delta += tx.amount;
       }
     }
-    acc.currentBalance = roundCurrency((acc.initialBalance ?? 0) + delta);
+    acc.currentBalance = roundCurrency(
+      (acc.initialBalance ?? 0) + delta,
+      acc.currency,
+    );
   };
 
   const getFirstSync = jest.fn((query: string, params: unknown[] = []) => {
@@ -191,7 +194,7 @@ export const createStatefulMockDb = (
     }
 
     if (query.includes('SET currentBalance = ROUND(')) {
-      recalculateAccount(String(params[0]));
+      recalculateAccount(String(params[params.length - 1]));
       return { changes: 1 };
     }
 

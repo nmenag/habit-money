@@ -24,7 +24,12 @@ import {
   useTranslation,
 } from '../../../store/useStore';
 import { AppTheme } from '../../../theme/theme';
-import { formatNumber } from '../../../utils/formatters';
+import {
+  CurrencyInputError,
+  formatAmountForInput,
+  getCurrencyPrecision,
+  processCurrencyInput,
+} from '../../../utils/currency';
 import { getContrastTextColor } from '../../../utils/colorUtils';
 
 export const AddAccountScreen = () => {
@@ -49,6 +54,7 @@ export const AddAccountScreen = () => {
   const archiveAccount = useStore((state) => state.archiveAccount);
   const unarchiveAccount = useStore((state) => state.unarchiveAccount);
   const currency = useStore((state) => state.currency);
+  const currencyPrecisions = useStore((state) => state.currencyPrecisions);
   const accounts = useStore((state) => state.accounts);
   const { t, language, translateName } = useTranslation();
   const theme = useTheme<AppTheme>();
@@ -61,29 +67,11 @@ export const AddAccountScreen = () => {
     `${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 9)}`,
   );
 
-  const isDecimalCurrency =
-    currency !== 'COP' &&
-    currency !== 'CLP' &&
-    currency !== 'PYG' &&
-    currency !== 'XAF';
-
-  const formatBalanceForInput = (val: number): string => {
-    const isNegative = val < 0;
-    const absVal = Math.abs(val);
-    if (!isDecimalCurrency) {
-      const formatted = formatNumber(absVal, language);
-      return isNegative && absVal > 0 ? `-${formatted}` : formatted;
-    }
-    const decimalSep = language === 'es' ? ',' : '.';
-    const thousandSep = language === 'es' ? '.' : ',';
-    const parts = absVal.toString().split('.');
-    const formattedInt = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, thousandSep);
-    const decimalPart = parts[1] ? parts[1].substring(0, 2) : '';
-    const combined = decimalPart
-      ? `${formattedInt}${decimalSep}${decimalPart}`
-      : formattedInt;
-    return isNegative && absVal > 0 ? `-${combined}` : combined;
-  };
+  const activeCurrency = editingAccount?.currency || currency;
+  const currencyPrecision = getCurrencyPrecision(
+    activeCurrency,
+    currencyPrecisions,
+  );
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [name, setName] = useState(
@@ -91,9 +79,19 @@ export const AddAccountScreen = () => {
   );
   const [type, setType] = useState<AccountType>(editingAccount?.type || 'cash');
   const [displayBalance, setDisplayBalance] = useState(
-    editingAccount ? formatBalanceForInput(editingAccount.currentBalance) : '',
+    editingAccount
+      ? formatAmountForInput(
+          editingAccount.currentBalance,
+          activeCurrency,
+          language,
+          { allowNegative: true, customPrecisions: currencyPrecisions },
+        )
+      : '',
   );
   const [balance, setBalance] = useState(editingAccount?.currentBalance || 0);
+  const [balanceError, setBalanceError] = useState<CurrencyInputError | null>(
+    null,
+  );
   const [color, setColor] = useState(editingAccount?.color || COLORS[0]);
 
   const isNameValid = name.trim().length >= 2;
@@ -117,7 +115,7 @@ export const AddAccountScreen = () => {
             name: name.trim(),
             type: type,
             color: color,
-            currency: currency,
+            currency: activeCurrency,
             currentBalance: finalBalance,
           },
           t('balanceAdjustment'),
@@ -130,7 +128,7 @@ export const AddAccountScreen = () => {
           initialBalance: finalBalance,
           currentBalance: finalBalance,
           color: color,
-          currency: currency,
+          currency: activeCurrency,
           displayOrder: 0,
         });
       }
@@ -140,73 +138,16 @@ export const AddAccountScreen = () => {
   };
 
   const handleBalanceChange = (text: string) => {
-    const isNegative = text.trim().startsWith('-');
-    const thousandSep = language === 'es' ? '.' : ',';
-    const decimalSep = language === 'es' ? ',' : '.';
-
-    if (!isDecimalCurrency) {
-      const onlyDigits = text.replace(/\D/g, '');
-      if (onlyDigits === '') {
-        setDisplayBalance(isNegative ? '-' : '');
-        setBalance(0);
-        return;
-      }
-      const num = parseInt(onlyDigits, 10);
-      setBalance(isNegative ? -num : num);
-      const formatted = onlyDigits.replace(
-        /\B(?=(\d{3})+(?!\d))/g,
-        thousandSep,
-      );
-      setDisplayBalance(isNegative ? `-${formatted}` : formatted);
-      return;
-    }
-
-    let processedText = text;
-    if (language === 'es') {
-      if (/\.\d{1,2}$/.test(processedText)) {
-        processedText = processedText.replace(/\.(\d{1,2})$/, ',$1');
-      } else if (processedText.endsWith('.')) {
-        processedText = processedText.slice(0, -1) + ',';
-      }
-    }
-
-    const cleanText = processedText.replace(/[^0-9.,]/g, '');
-    if (cleanText === '') {
-      setDisplayBalance(isNegative ? '-' : '');
-      setBalance(0);
-      return;
-    }
-
-    const firstSepIdx = cleanText.indexOf(decimalSep);
-    let formatted: string;
-    if (firstSepIdx === -1) {
-      formatted = cleanText
-        .replace(/\D/g, '')
-        .replace(/\B(?=(\d{3})+(?!\d))/g, thousandSep);
-    } else {
-      const integerPart = cleanText
-        .substring(0, firstSepIdx)
-        .replace(/\D/g, '');
-      const decimalPart = cleanText
-        .substring(firstSepIdx + 1)
-        .replace(/\D/g, '')
-        .substring(0, 2);
-      const formattedInt = integerPart.replace(
-        /\B(?=(\d{3})+(?!\d))/g,
-        thousandSep,
-      );
-      formatted = `${formattedInt}${decimalSep}${decimalPart}`;
-    }
-
-    const numericString = formatted
-      .split(thousandSep)
-      .join('')
-      .replace(decimalSep, '.');
-    const parsed = parseFloat(numericString);
-    const signedVal = isNaN(parsed) ? 0 : isNegative ? -parsed : parsed;
-
-    setBalance(signedVal);
-    setDisplayBalance(isNegative && formatted ? `-${formatted}` : formatted);
+    const result = processCurrencyInput(
+      text,
+      displayBalance,
+      activeCurrency,
+      language,
+      { allowNegative: true, customPrecisions: currencyPrecisions },
+    );
+    setDisplayBalance(result.displayValue);
+    setBalance(result.numericValue);
+    setBalanceError(result.isValid ? null : (result.errorReason ?? null));
   };
 
   const handleDelete = () => {
@@ -471,15 +412,28 @@ export const AddAccountScreen = () => {
               value={displayBalance}
               onChangeText={handleBalanceChange}
               mode="outlined"
-              keyboardType="numeric"
+              keyboardType={currencyPrecision > 0 ? 'decimal-pad' : 'numeric'}
               style={styles.inputField}
               outlineColor={theme.colors.outlineVariant}
               activeOutlineColor={theme.colors.primary}
               textColor={theme.colors.onSurface}
               placeholder="0"
               placeholderTextColor={theme.colors.outline}
-              left={<TextInput.Affix text={`${currency} `} />}
+              left={<TextInput.Affix text={`${activeCurrency} `} />}
             />
+            {balanceError && (
+              <Text
+                variant="labelSmall"
+                style={{ color: theme.colors.error, marginTop: 4 }}
+              >
+                {balanceError === 'decimals_not_allowed'
+                  ? t('decimalsNotAllowed')
+                  : t('maxDecimalsExceeded').replace(
+                      '{{count}}',
+                      String(currencyPrecision),
+                    )}
+              </Text>
+            )}
           </View>
 
           <View style={styles.fieldContainer}>

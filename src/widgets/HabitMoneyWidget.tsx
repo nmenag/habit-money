@@ -3,12 +3,14 @@
 import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { formatCurrency } from '../utils/formatters';
+import { CurrencyPrecisionMap } from '../utils/currency';
 import { translations } from '../i18n/translations';
 
 interface HabitMoneyWidgetProps {
   income: number;
   expenses: number;
   currency: string;
+  currencyPrecisions?: CurrencyPrecisionMap;
   language: 'en' | 'es';
   theme: 'light' | 'dark';
   subtitle: string;
@@ -18,6 +20,7 @@ export function HabitMoneyWidget({
   income,
   expenses,
   currency,
+  currencyPrecisions,
   language,
   theme,
   subtitle,
@@ -115,7 +118,12 @@ export function HabitMoneyWidget({
             }}
           />
           <TextWidget
-            text={formatCurrency(income, currency, language)}
+            text={formatCurrency(
+              income,
+              currency,
+              language,
+              currencyPrecisions,
+            )}
             style={{
               fontSize: 12,
               fontWeight: 'bold',
@@ -147,7 +155,12 @@ export function HabitMoneyWidget({
             }}
           />
           <TextWidget
-            text={formatCurrency(expenses, currency, language)}
+            text={formatCurrency(
+              expenses,
+              currency,
+              language,
+              currencyPrecisions,
+            )}
             style={{
               fontSize: 12,
               fontWeight: 'bold',

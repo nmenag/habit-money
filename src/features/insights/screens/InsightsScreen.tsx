@@ -16,6 +16,7 @@ import { useStore, useTranslation } from '../../../store/useStore';
 import { Category } from '../../../store/types';
 import { AppTheme, chartColors } from '../../../theme/theme';
 import { addAlpha } from '../../../utils/colorUtils';
+import { getCurrencyPrecision } from '../../../utils/currency';
 import { isInRange } from '../../../utils/dateFilters';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -56,6 +57,8 @@ export const InsightsScreen = () => {
   const categories = useStore((s) => s.categories);
   const analyticsReport = useStore((s) => s.analyticsReport);
   const formatCurrency = useStore((s) => s.formatCurrency);
+  const currency = useStore((s) => s.currency);
+  const currencyPrecisions = useStore((s) => s.currencyPrecisions);
   const currencySymbol = useStore((s) => s.currencySymbol);
   const loadFullData = useStore((s) => s.loadFullData);
   const checkAndShowAd = useStore((s) => s.checkAndShowAd);
@@ -204,13 +207,14 @@ export const InsightsScreen = () => {
     () => ({
       backgroundGradientFrom: theme.colors.surface,
       backgroundGradientTo: theme.colors.surface,
+      decimalPlaces: getCurrencyPrecision(currency, currencyPrecisions),
       color: (opacity = 1) => theme.colors.primary,
       labelColor: (opacity = 1) => theme.colors.onSurface,
       strokeWidth: 2,
       barPercentage: 0.6,
       useShadowColorFromDataset: false,
     }),
-    [theme.colors],
+    [theme.colors, currency, currencyPrecisions],
   );
 
   const memoizedBarChart = useMemo(() => {

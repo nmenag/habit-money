@@ -93,6 +93,8 @@ describe('AnalyticsManager', () => {
     expect(InsightEngine.generateInsights).toHaveBeenCalledWith(
       expect.anything(),
       'en',
+      'COP',
+      undefined,
     );
   });
 

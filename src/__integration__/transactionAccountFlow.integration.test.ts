@@ -1020,4 +1020,31 @@ describe('Integration: Decimal precision and transfer integrity on account delet
     expect(store.getState().transactions[0].accountId).toBe('acc-b');
     expect(store.getState().transactions[0].toAccountId).toBeNull();
   });
+
+  it('preserves 2-decimal transaction and transfer balances even when currency precision is lowered', () => {
+    store.getState().addTransaction({
+      id: 'tx-2dec-in',
+      type: 'income',
+      amount: 10.12,
+      categoryId: null,
+      accountId: 'acc-a',
+      date: '2026-05-11T10:00:00.000',
+    });
+    store.getState().addTransaction({
+      id: 'tx-2dec-xfer',
+      type: 'transfer',
+      amount: 2.02,
+      categoryId: null,
+      accountId: 'acc-a',
+      toAccountId: 'acc-b',
+      date: '2026-05-11T11:00:00.000',
+    });
+
+    expect(
+      store.getState().accounts.find((a) => a.id === 'acc-a')!.currentBalance,
+    ).toBe(8.1);
+    expect(
+      store.getState().accounts.find((a) => a.id === 'acc-b')!.currentBalance,
+    ).toBe(2.02);
+  });
 });

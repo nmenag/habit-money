@@ -1,5 +1,6 @@
 import { getDb } from '../../../db/schema';
 import { Language } from '../../../i18n/translations';
+import { CurrencyPrecisionMap } from '../../../utils/currency';
 import {
   DateRange,
   getLastMonthRange,
@@ -161,6 +162,8 @@ export class AnalyticsManager {
     language: Language,
     range: DateRange,
     cycleStartDay: number = 1,
+    currency: string = 'COP',
+    currencyPrecisions?: CurrencyPrecisionMap,
   ): Promise<AnalyticsReport> {
     const currentMonth = await AnalyticsService.getMonthlyMetrics(range);
     const categoryExpenses = await AnalyticsService.getCategoryExpenses(range);
@@ -260,7 +263,12 @@ export class AnalyticsManager {
       insights: [],
     };
 
-    report.insights = InsightEngine.generateInsights(report, language);
+    report.insights = InsightEngine.generateInsights(
+      report,
+      language,
+      currency,
+      currencyPrecisions,
+    );
 
     return report;
   }

@@ -363,6 +363,106 @@ describe('dataBackup', () => {
 
       expect(Alert.alert).toHaveBeenCalledWith('error', 'restoreError');
     });
+
+    it('preserves exact 0, 1, and 2 decimal monetary values during restore', async () => {
+      const precisionBackup = {
+        version: 1,
+        data: {
+          accounts: [
+            {
+              id: 'a-usd',
+              name: 'USD Wallet',
+              type: 'cash',
+              initialBalance: 100.12,
+              currentBalance: 112.47,
+              color: '#000',
+              currency: 'USD',
+            },
+          ],
+          categories: [],
+          transactions: [
+            {
+              id: 'tx-cop',
+              type: 'income',
+              amount: 150000.25,
+              categoryId: null,
+              accountId: 'a-usd',
+              budgetId: null,
+              date: '2026-03-01T12:00:00.000',
+              note: 'COP precision',
+              toAccountId: null,
+            },
+            {
+              id: 'tx-usd',
+              type: 'expense',
+              amount: 99.95,
+              categoryId: null,
+              accountId: 'a-usd',
+              budgetId: null,
+              date: '2026-03-02T12:00:00.000',
+              note: 'USD precision',
+              toAccountId: null,
+            },
+          ],
+          budgets: [],
+          settings: [
+            { id: 'currency', val: 'USD' },
+            {
+              id: 'currencyPrecisions',
+              val: JSON.stringify({ COP: 2, USD: 1 }),
+            },
+          ],
+        },
+      };
+
+      (DocumentPicker.getDocumentAsync as jest.Mock).mockResolvedValueOnce({
+        canceled: false,
+        assets: [{ uri: 'file://precision.json' }],
+      });
+      (FileSystem.readAsStringAsync as jest.Mock).mockResolvedValueOnce(
+        JSON.stringify(precisionBackup),
+      );
+
+      await restoreFromJSON(onSuccess, mockT);
+
+      expect(mockPreparedStatement.executeSync).toHaveBeenCalledWith([
+        'a-usd',
+        'USD Wallet',
+        'cash',
+        100.12,
+        112.47,
+        '#000',
+        'USD',
+        0,
+        0,
+      ]);
+      expect(mockPreparedStatement.executeSync).toHaveBeenCalledWith([
+        'tx-cop',
+        'income',
+        150000.25,
+        null,
+        'a-usd',
+        null,
+        '2026-03-01T12:00:00.000',
+        'COP precision',
+        null,
+      ]);
+      expect(mockPreparedStatement.executeSync).toHaveBeenCalledWith([
+        'tx-usd',
+        'expense',
+        99.95,
+        null,
+        'a-usd',
+        null,
+        '2026-03-02T12:00:00.000',
+        'USD precision',
+        null,
+      ]);
+      expect(mockPreparedStatement.executeSync).toHaveBeenCalledWith([
+        'currencyPrecisions',
+        JSON.stringify({ COP: 2, USD: 1 }),
+      ]);
+    });
   });
 
   describe('checkBackupReminder', () => {

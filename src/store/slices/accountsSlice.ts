@@ -40,8 +40,15 @@ export const createAccountsSlice: StateCreator<
     const db = getDb();
     let inserted = false;
     let displayOrder = 1;
-    const roundedInitial = roundCurrency(account.initialBalance ?? 0);
-    const roundedCurrent = roundCurrency(account.currentBalance ?? 0);
+    const accountCurrency = account.currency ?? 'COP';
+    const roundedInitial = roundCurrency(
+      account.initialBalance ?? 0,
+      accountCurrency,
+    );
+    const roundedCurrent = roundCurrency(
+      account.currentBalance ?? 0,
+      accountCurrency,
+    );
 
     db.withTransactionSync(() => {
       const maxOrder = db.getFirstSync<{ maxOrder: number }>(
@@ -97,8 +104,15 @@ export const createAccountsSlice: StateCreator<
   editAccount: (account, adjustmentNote) => {
     const db = getDb();
     let createdAdjustmentTx: Transaction | null = null;
-    const roundedCurrent = roundCurrency(account.currentBalance ?? 0);
-    const roundedInitial = roundCurrency(account.initialBalance ?? 0);
+    const accountCurrency = account.currency ?? 'COP';
+    const roundedCurrent = roundCurrency(
+      account.currentBalance ?? 0,
+      accountCurrency,
+    );
+    const roundedInitial = roundCurrency(
+      account.initialBalance ?? 0,
+      accountCurrency,
+    );
 
     let preservedArchived = Boolean(account.isArchived);
 
@@ -115,6 +129,7 @@ export const createAccountsSlice: StateCreator<
         ? calculateAdjustmentDifference(
             roundedCurrent,
             oldAccount.currentBalance ?? 0,
+            accountCurrency,
           )
         : 0;
 
@@ -205,6 +220,7 @@ export const createAccountsSlice: StateCreator<
     const difference = calculateAdjustmentDifference(
       newBalance,
       account.currentBalance,
+      account.currency,
     );
     if (difference === 0) {
       return null;
