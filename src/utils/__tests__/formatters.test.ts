@@ -45,11 +45,11 @@ describe('formatters', () => {
       expect(formatCurrency(150.75, 'PEN', 'es')).toBe('S/ 150,75');
     });
 
-    it('formats 3-decimal and 0-decimal currencies accurately', () => {
+    it('formats 2-decimal and 0-decimal currencies accurately', () => {
       expect(formatCurrency(1000, 'JPY', 'en')).toBe('¥ 1,000');
-      expect(formatCurrency(12.345, 'KWD', 'en')).toBe('KD 12.345');
-      expect(formatCurrency(12.5, 'KWD', 'en')).toBe('KD 12.500');
-      expect(formatCurrency(12, 'KWD', 'en')).toBe('KD 12.000');
+      expect(formatCurrency(12.345, 'KWD', 'en')).toBe('KD 12.35');
+      expect(formatCurrency(12.5, 'KWD', 'en')).toBe('KD 12.50');
+      expect(formatCurrency(12, 'KWD', 'en')).toBe('KD 12.00');
     });
 
     it('supports various regional currency codes with 2 decimals by default', () => {

@@ -364,32 +364,32 @@ describe('dataBackup', () => {
       expect(Alert.alert).toHaveBeenCalledWith('error', 'restoreError');
     });
 
-    it('preserves exact 0, 2, and 3 decimal monetary values during restore', async () => {
+    it('preserves exact 0, 1, and 2 decimal monetary values during restore', async () => {
       const precisionBackup = {
         version: 1,
         data: {
           accounts: [
             {
-              id: 'a-kwd',
-              name: 'KWD Wallet',
+              id: 'a-usd',
+              name: 'USD Wallet',
               type: 'cash',
-              initialBalance: 100.125,
+              initialBalance: 100.12,
               currentBalance: 112.47,
               color: '#000',
-              currency: 'KWD',
+              currency: 'USD',
             },
           ],
           categories: [],
           transactions: [
             {
-              id: 'tx-kwd',
+              id: 'tx-cop',
               type: 'income',
-              amount: 12.345,
+              amount: 150000.25,
               categoryId: null,
-              accountId: 'a-kwd',
+              accountId: 'a-usd',
               budgetId: null,
               date: '2026-03-01T12:00:00.000',
-              note: 'KWD precision',
+              note: 'COP precision',
               toAccountId: null,
             },
             {
@@ -397,7 +397,7 @@ describe('dataBackup', () => {
               type: 'expense',
               amount: 99.95,
               categoryId: null,
-              accountId: 'a-kwd',
+              accountId: 'a-usd',
               budgetId: null,
               date: '2026-03-02T12:00:00.000',
               note: 'USD precision',
@@ -406,10 +406,10 @@ describe('dataBackup', () => {
           ],
           budgets: [],
           settings: [
-            { id: 'currency', val: 'KWD' },
+            { id: 'currency', val: 'USD' },
             {
               id: 'currencyPrecisions',
-              val: JSON.stringify({ COP: 2, KWD: 3 }),
+              val: JSON.stringify({ COP: 2, USD: 1 }),
             },
           ],
         },
@@ -426,25 +426,25 @@ describe('dataBackup', () => {
       await restoreFromJSON(onSuccess, mockT);
 
       expect(mockPreparedStatement.executeSync).toHaveBeenCalledWith([
-        'a-kwd',
-        'KWD Wallet',
+        'a-usd',
+        'USD Wallet',
         'cash',
-        100.125,
+        100.12,
         112.47,
         '#000',
-        'KWD',
+        'USD',
         0,
         0,
       ]);
       expect(mockPreparedStatement.executeSync).toHaveBeenCalledWith([
-        'tx-kwd',
+        'tx-cop',
         'income',
-        12.345,
+        150000.25,
         null,
-        'a-kwd',
+        'a-usd',
         null,
         '2026-03-01T12:00:00.000',
-        'KWD precision',
+        'COP precision',
         null,
       ]);
       expect(mockPreparedStatement.executeSync).toHaveBeenCalledWith([
@@ -452,7 +452,7 @@ describe('dataBackup', () => {
         'expense',
         99.95,
         null,
-        'a-kwd',
+        'a-usd',
         null,
         '2026-03-02T12:00:00.000',
         'USD precision',
@@ -460,7 +460,7 @@ describe('dataBackup', () => {
       ]);
       expect(mockPreparedStatement.executeSync).toHaveBeenCalledWith([
         'currencyPrecisions',
-        JSON.stringify({ COP: 2, KWD: 3 }),
+        JSON.stringify({ COP: 2, USD: 1 }),
       ]);
     });
   });

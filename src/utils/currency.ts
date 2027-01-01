@@ -18,18 +18,6 @@ const ZERO_DECIMAL_CURRENCIES = new Set<string>([
   'XPF',
 ]);
 
-const THREE_DECIMAL_CURRENCIES = new Set<string>([
-  'BHD',
-  'IQD',
-  'JOD',
-  'KWD',
-  'LYD',
-  'OMR',
-  'TND',
-]);
-
-const FOUR_DECIMAL_CURRENCIES = new Set<string>(['CLF', 'UYW']);
-
 const resolvedPrecisionCache = new Map<string, number>();
 
 export const CURRENCY_SYMBOLS: Record<string, string> = {
@@ -104,7 +92,7 @@ export interface CurrencyInputProcessResult {
 }
 
 export const MIN_CURRENCY_PRECISION = 0;
-export const MAX_CURRENCY_PRECISION = 4;
+export const MAX_CURRENCY_PRECISION = 2;
 
 export type CurrencyPrecisionMap = Record<string, number>;
 
@@ -169,12 +157,6 @@ export const getDefaultCurrencyPrecision = (
   if (ZERO_DECIMAL_CURRENCIES.has(code)) {
     return 0;
   }
-  if (THREE_DECIMAL_CURRENCIES.has(code)) {
-    return 3;
-  }
-  if (FOUR_DECIMAL_CURRENCIES.has(code)) {
-    return 4;
-  }
 
   const cached = resolvedPrecisionCache.get(code);
   if (cached !== undefined) {
@@ -194,8 +176,9 @@ export const getDefaultCurrencyPrecision = (
         Number.isInteger(resolved) &&
         resolved >= 0
       ) {
-        resolvedPrecisionCache.set(code, resolved);
-        return resolved;
+        const clamped = Math.min(resolved, MAX_CURRENCY_PRECISION);
+        resolvedPrecisionCache.set(code, clamped);
+        return clamped;
       }
     } catch {
       return 2;

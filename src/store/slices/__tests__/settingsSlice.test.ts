@@ -389,7 +389,7 @@ describe('settingsSlice', () => {
       expect(store.getState().formatCurrency(1000)).toBe('$ 1,000');
       expect(store.getState().formatCurrency(50, 'USD')).toBe('$ 50.00');
       expect(store.getState().formatCurrency(50.25, 'USD')).toBe('$ 50.25');
-      expect(store.getState().formatCurrency(12.345, 'KWD')).toBe('KD 12.345');
+      expect(store.getState().formatCurrency(12.345, 'KWD')).toBe('KD 12.35');
     });
 
     it('persists custom precision per currency and updates formatCurrency immediately', () => {
@@ -409,7 +409,7 @@ describe('settingsSlice', () => {
         ['currencyPrecisions', JSON.stringify({ COP: 2 })],
       );
 
-      store.getState().setCurrencyPrecision('COP', 9);
+      store.getState().setCurrencyPrecision('COP', 3);
       expect(store.getState().currencyPrecisions).toEqual({ COP: 2 });
     });
 

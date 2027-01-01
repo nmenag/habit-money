@@ -29,8 +29,8 @@ describe('transactionUtils', () => {
     it('avoids floating-point inaccuracy on decimal values', () => {
       expect(calculateAdjustmentDifference(1250.55, 1000.1)).toBe(250.45);
       expect(roundCurrency(0.1 + 0.2)).toBe(0.3);
-      expect(roundCurrency(1.234 + 0.001, 'KWD')).toBe(1.235);
-      expect(calculateAdjustmentDifference(10.555, 10.1, 'KWD')).toBe(0.455);
+      expect(roundCurrency(1.23 + 0.01, 'USD')).toBe(1.24);
+      expect(calculateAdjustmentDifference(10.55, 10.1, 'USD')).toBe(0.45);
     });
   });
 

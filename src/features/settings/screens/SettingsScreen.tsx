@@ -1421,7 +1421,7 @@ export const SettingsScreen = () => {
                 </View>
               </View>
               <View style={styles.precisionOptionsRow}>
-                {[0, 1, 2, 3, 4].map((option) => {
+                {[0, 1, 2].map((option) => {
                   const isOptionSelected = currentPrecision === option;
                   return (
                     <TouchableOpacity

@@ -163,13 +163,13 @@ describe('InsightEngine', () => {
       const report = createBaseReport();
       report.hasComparisonData = true;
       report.comparisonMode = 'absolute';
-      report.absoluteDifference = 12.345;
+      report.absoluteDifference = 12.35;
 
       const insights = InsightEngine.generateInsights(report, 'en', 'KWD');
       const warning = insights.find(
         (i) => i.id === 'monthly-comparison-warning-abs',
       );
-      expect(warning?.message).toContain('KD 12.345');
+      expect(warning?.message).toContain('KD 12.35');
     });
 
     it('respects custom currencyPrecisions map in insight messages', () => {
