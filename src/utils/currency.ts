@@ -103,11 +103,67 @@ export interface CurrencyInputProcessResult {
   errorReason?: CurrencyInputError;
 }
 
+export const MIN_CURRENCY_PRECISION = 0;
+export const MAX_CURRENCY_PRECISION = 4;
+
+export type CurrencyPrecisionMap = Record<string, number>;
+
 export interface CurrencyInputOptions {
   allowNegative?: boolean;
+  customPrecisions?: CurrencyPrecisionMap;
 }
 
-export const getCurrencyPrecision = (currencyCode: string = 'COP'): number => {
+export const isValidCurrencyPrecision = (value: unknown): value is number => {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= MIN_CURRENCY_PRECISION &&
+    value <= MAX_CURRENCY_PRECISION
+  );
+};
+
+export const clampCurrencyPrecision = (value: number): number => {
+  if (!Number.isFinite(value)) {
+    return 2;
+  }
+  return Math.max(
+    MIN_CURRENCY_PRECISION,
+    Math.min(MAX_CURRENCY_PRECISION, Math.trunc(value)),
+  );
+};
+
+export const sanitizeCurrencyPrecisions = (
+  raw: unknown,
+): CurrencyPrecisionMap => {
+  let parsed: unknown = raw;
+  if (typeof raw === 'string') {
+    if (!raw.trim()) {
+      return {};
+    }
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return {};
+    }
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return {};
+  }
+
+  const result: CurrencyPrecisionMap = {};
+  for (const [key, val] of Object.entries(parsed)) {
+    const normalizedKey = key.trim().toUpperCase();
+    if (/^[A-Z]{3}$/.test(normalizedKey) && isValidCurrencyPrecision(val)) {
+      result[normalizedKey] = val;
+    }
+  }
+  return result;
+};
+
+export const getDefaultCurrencyPrecision = (
+  currencyCode: string = 'COP',
+): number => {
   const code = (currencyCode || 'COP').trim().toUpperCase();
 
   if (ZERO_DECIMAL_CURRENCIES.has(code)) {
@@ -149,8 +205,25 @@ export const getCurrencyPrecision = (currencyCode: string = 'COP'): number => {
   return 2;
 };
 
-export const getStoragePrecision = (currencyCode?: string): number => {
-  return Math.max(getCurrencyPrecision(currencyCode), 2);
+export const getCurrencyPrecision = (
+  currencyCode: string = 'COP',
+  customPrecisions?: CurrencyPrecisionMap,
+): number => {
+  const code = (currencyCode || 'COP').trim().toUpperCase();
+  if (customPrecisions && isValidCurrencyPrecision(customPrecisions[code])) {
+    return customPrecisions[code];
+  }
+  return getDefaultCurrencyPrecision(code);
+};
+
+export const getStoragePrecision = (
+  currencyCode?: string,
+  customPrecisions?: CurrencyPrecisionMap,
+): number => {
+  return Math.max(
+    getCurrencyPrecision(currencyCode, customPrecisions),
+    MAX_CURRENCY_PRECISION,
+  );
 };
 
 export const getCurrencySymbol = (currencyCode: string = 'COP'): string => {
@@ -200,8 +273,12 @@ export const roundToPrecision = (value: number, precision: number): number => {
 export const roundToCurrencyPrecision = (
   value: number,
   currencyCode?: string,
+  customPrecisions?: CurrencyPrecisionMap,
 ): number => {
-  return roundToPrecision(value, getCurrencyPrecision(currencyCode));
+  return roundToPrecision(
+    value,
+    getCurrencyPrecision(currencyCode, customPrecisions),
+  );
 };
 
 const addThousandSeparators = (
@@ -230,8 +307,9 @@ export const formatCurrencyValue = (
   amount: number,
   currencyCode: string = 'COP',
   language: string = 'en',
+  customPrecisions?: CurrencyPrecisionMap,
 ): string => {
-  const precision = getCurrencyPrecision(currencyCode);
+  const precision = getCurrencyPrecision(currencyCode, customPrecisions);
   const rounded = roundToPrecision(amount, precision);
   const isNegative = rounded < 0;
   const absRounded = Math.abs(rounded);
@@ -247,10 +325,9 @@ export const formatCurrencyValue = (
 
   const [intPart, fracPart = ''] = absRounded.toFixed(precision).split('.');
   const formattedInt = addThousandSeparators(intPart, thousandSeparator);
-  const trimmedFrac = fracPart.replace(/0+$/, '');
   const combined =
-    trimmedFrac.length > 0
-      ? `${formattedInt}${decimalSeparator}${trimmedFrac}`
+    fracPart.length > 0
+      ? `${formattedInt}${decimalSeparator}${fracPart}`
       : formattedInt;
 
   return isNegative ? `-${combined}` : combined;
@@ -260,9 +337,10 @@ export const formatCurrency = (
   amount: number,
   currencyCode: string = 'COP',
   language: string = 'en',
+  customPrecisions?: CurrencyPrecisionMap,
 ): string => {
   const symbol = getCurrencySymbol(currencyCode);
-  return `${symbol} ${formatCurrencyValue(amount, currencyCode, language)}`;
+  return `${symbol} ${formatCurrencyValue(amount, currencyCode, language, customPrecisions)}`;
 };
 
 export const formatAmountForInput = (
@@ -274,16 +352,32 @@ export const formatAmountForInput = (
   if (!Number.isFinite(value)) {
     return '';
   }
-  const isNegative = Boolean(options?.allowNegative) && value < 0;
-  const formattedAbs = formatCurrencyValue(
-    Math.abs(value),
+  const precision = getCurrencyPrecision(
     currencyCode,
-    language,
+    options?.customPrecisions,
   );
-  if (isNegative && formattedAbs !== '0') {
-    return `-${formattedAbs}`;
+  const rounded = roundToPrecision(Math.abs(value), precision);
+  const isNegative =
+    Boolean(options?.allowNegative) && value < 0 && rounded > 0;
+  const { thousandSeparator, decimalSeparator } = getLocaleSeparators(language);
+
+  if (precision === 0) {
+    const intFormatted = addThousandSeparators(
+      rounded.toString(),
+      thousandSeparator,
+    );
+    return isNegative ? `-${intFormatted}` : intFormatted;
   }
-  return formattedAbs;
+
+  const [intPart, fracPart = ''] = rounded.toFixed(precision).split('.');
+  const formattedInt = addThousandSeparators(intPart, thousandSeparator);
+  const trimmedFrac = fracPart.replace(/0+$/, '');
+  const combined =
+    trimmedFrac.length > 0
+      ? `${formattedInt}${decimalSeparator}${trimmedFrac}`
+      : formattedInt;
+
+  return isNegative ? `-${combined}` : combined;
 };
 
 const isValidThousandGrouped = (
@@ -374,7 +468,10 @@ const analyzeCurrencyInput = (
     };
   }
 
-  const precision = getCurrencyPrecision(currencyCode);
+  const precision = getCurrencyPrecision(
+    currencyCode,
+    options?.customPrecisions,
+  );
   const { thousandSeparator, decimalSeparator } = getLocaleSeparators(language);
 
   if (precision === 0) {

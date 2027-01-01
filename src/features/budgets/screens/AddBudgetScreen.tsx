@@ -61,6 +61,7 @@ export const AddBudgetScreen = () => {
   const transactions = useStore((state) => state.transactions);
   const categories = useStore((state) => state.categories);
   const currency = useStore((state) => state.currency);
+  const currencyPrecisions = useStore((state) => state.currencyPrecisions);
   const { t, language, translateName } = useTranslation();
   const theme = useTheme<AppTheme>();
   const styles = defaultStyles(theme);
@@ -72,11 +73,13 @@ export const AddBudgetScreen = () => {
     `${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 9)}`,
   );
 
-  const currencyPrecision = getCurrencyPrecision(currency);
+  const currencyPrecision = getCurrencyPrecision(currency, currencyPrecisions);
   const [menuOpen, setMenuOpen] = useState(false);
   const [displayAmount, setDisplayAmount] = useState(
     editingBudget
-      ? formatAmountForInput(editingBudget.amount, currency, language)
+      ? formatAmountForInput(editingBudget.amount, currency, language, {
+          customPrecisions: currencyPrecisions,
+        })
       : '',
   );
   const [amount, setAmount] = useState(editingBudget?.amount || 0);
@@ -181,6 +184,7 @@ export const AddBudgetScreen = () => {
       displayAmount,
       currency,
       language,
+      { customPrecisions: currencyPrecisions },
     );
     setDisplayAmount(result.displayValue);
     setAmount(result.numericValue);

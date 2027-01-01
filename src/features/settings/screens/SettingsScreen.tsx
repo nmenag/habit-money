@@ -12,6 +12,7 @@ import {
 import { Divider, Switch, Text, useTheme } from 'react-native-paper';
 import { TimePicker } from 'react-native-paper-dates';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
+import { CycleStartDaySheet } from '../components/CycleStartDaySheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -28,6 +29,11 @@ import { NotificationService } from '../../../services/NotificationService';
 import { ReviewManager } from '../../../services/ReviewManager';
 import { useStore, useTranslation } from '../../../store/useStore';
 import { backupToJSON, restoreFromJSON } from '../../../utils/dataBackup';
+import {
+  formatCurrency,
+  getCurrencyPrecision,
+  getDefaultCurrencyPrecision,
+} from '../../../utils/currency';
 import { CURRENCIES } from '../../../constants';
 import { AppTheme, spacing, radius, featureColors } from '../../../theme/theme';
 import { fontScale } from '../../../utils/responsive';
@@ -57,6 +63,8 @@ export const SettingsScreen = () => {
   const setNotificationTime = useStore((state) => state.setNotificationTime);
   const currency = useStore((state) => state.currency);
   const setCurrency = useStore((state) => state.setCurrency);
+  const currencyPrecisions = useStore((state) => state.currencyPrecisions);
+  const setCurrencyPrecision = useStore((state) => state.setCurrencyPrecision);
   const cycleStartDay = useStore((state) => state.cycleStartDay);
   const setCycleStartDay = useStore((state) => state.setCycleStartDay);
   const resetData = useStore((state) => state.resetData);
@@ -475,7 +483,11 @@ export const SettingsScreen = () => {
                     { color: theme.colors.onSurfaceVariant },
                   ]}
                 >
-                  {t('detectedCurrency')}
+                  {t('detectedCurrency')} ·{' '}
+                  {t('decimalsCount').replace(
+                    '{{count}}',
+                    String(getCurrencyPrecision(currency, currencyPrecisions)),
+                  )}
                 </Text>
               </View>
               <View style={styles.rowRight}>
@@ -511,6 +523,8 @@ export const SettingsScreen = () => {
                 setCycleStartDayMenuVisible(true);
               }}
               style={styles.rowItem}
+              accessibilityRole="button"
+              accessibilityLabel={`${t('cycleStartDay')}, ${t('cycleStartDayFormat').replace('{day}', String(cycleStartDay))}`}
             >
               <View
                 style={[
@@ -555,7 +569,7 @@ export const SettingsScreen = () => {
                       { color: theme.colors.onSurfaceVariant },
                     ]}
                   >
-                    {t('cycleStartDayFormat').replace(
+                    {t('cycleStartDayShort').replace(
                       '{day}',
                       String(cycleStartDay),
                     )}
@@ -1339,12 +1353,132 @@ export const SettingsScreen = () => {
         onClose={() => setCurrencyMenuVisible(false)}
         title={t('currency') || 'Currency'}
       >
+        {(() => {
+          const activeCurrObj = CURRENCIES.find((c) => c.code === currency);
+          const isoDefault = getDefaultCurrencyPrecision(currency);
+          const currentPrecision = getCurrencyPrecision(
+            currency,
+            currencyPrecisions,
+          );
+          const previewText = formatCurrency(
+            150000.25,
+            currency,
+            language,
+            currencyPrecisions,
+          );
+          return (
+            <View
+              style={[
+                styles.precisionCard,
+                {
+                  backgroundColor: theme.colors.surfaceVariant,
+                  borderColor: theme.colors.outlineVariant,
+                },
+              ]}
+            >
+              <View style={styles.precisionHeaderRow}>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={[
+                      styles.precisionTitle,
+                      { color: theme.colors.onSurface },
+                    ]}
+                  >
+                    {t('decimalPrecision')} ·{' '}
+                    {activeCurrObj
+                      ? `${t(activeCurrObj.tKey as any)} (${currency})`
+                      : currency}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.precisionSub,
+                      { color: theme.colors.onSurfaceVariant },
+                    ]}
+                  >
+                    {t('isoDefaultPrecision').replace(
+                      '{{count}}',
+                      String(isoDefault),
+                    )}
+                  </Text>
+                </View>
+                <View style={styles.precisionPreviewCol}>
+                  <Text
+                    style={[
+                      styles.precisionPreviewLabel,
+                      { color: theme.colors.onSurfaceVariant },
+                    ]}
+                  >
+                    {t('precisionPreview')}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.precisionPreviewValue,
+                      { color: theme.colors.primary },
+                    ]}
+                  >
+                    {previewText}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.precisionOptionsRow}>
+                {[0, 1, 2, 3, 4].map((option) => {
+                  const isOptionSelected = currentPrecision === option;
+                  return (
+                    <TouchableOpacity
+                      key={option}
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        setCurrencyPrecision(currency, option);
+                      }}
+                      style={[
+                        styles.precisionOptionBtn,
+                        {
+                          borderColor: isOptionSelected
+                            ? theme.colors.primary
+                            : theme.colors.outlineVariant,
+                          backgroundColor: isOptionSelected
+                            ? theme.dark
+                              ? addAlpha(theme.colors.primary, 0.22)
+                              : addAlpha(theme.colors.primary, 0.12)
+                            : theme.colors.surface,
+                        },
+                      ]}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: isOptionSelected }}
+                      accessibilityLabel={`${t('decimalPrecision')}: ${option}`}
+                    >
+                      <Text
+                        style={[
+                          styles.precisionOptionText,
+                          {
+                            color: isOptionSelected
+                              ? theme.colors.primary
+                              : theme.colors.onSurface,
+                          },
+                        ]}
+                      >
+                        {t('decimalPlacesOption').replace(
+                          '{{count}}',
+                          String(option),
+                        )}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          );
+        })()}
         <ScrollView
-          style={{ maxHeight: 400 }}
+          style={{ maxHeight: 320 }}
           showsVerticalScrollIndicator={false}
         >
           {CURRENCIES.map((curr) => {
             const isSelected = currency === curr.code;
+            const currPrecision = getCurrencyPrecision(
+              curr.code,
+              currencyPrecisions,
+            );
             return (
               <TouchableOpacity
                 key={curr.code}
@@ -1359,20 +1493,33 @@ export const SettingsScreen = () => {
                 ]}
                 onPress={() => {
                   setCurrency(curr.code);
-                  setCurrencyMenuVisible(false);
                 }}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSelected }}
               >
-                <Text
-                  style={{
-                    fontFamily: 'Inter-Medium',
-                    fontWeight: '500',
-                    color: theme.colors.onSurface,
-                  }}
-                >
-                  {t(curr.tKey as any)} ({curr.code})
-                </Text>
+                <View>
+                  <Text
+                    style={{
+                      fontFamily: 'Inter-Medium',
+                      fontWeight: '500',
+                      color: theme.colors.onSurface,
+                    }}
+                  >
+                    {t(curr.tKey as any)} ({curr.code})
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: fontScale(11),
+                      color: theme.colors.onSurfaceVariant,
+                      marginTop: 2,
+                    }}
+                  >
+                    {t('decimalsCount').replace(
+                      '{{count}}',
+                      String(currPrecision),
+                    )}
+                  </Text>
+                </View>
                 <View
                   style={[
                     styles.radioOuter,
@@ -1398,69 +1545,12 @@ export const SettingsScreen = () => {
         </ScrollView>
       </BottomSheet>
 
-      <BottomSheet
+      <CycleStartDaySheet
         visible={cycleStartDayMenuVisible}
+        selectedDay={cycleStartDay}
+        onSelectDay={setCycleStartDay}
         onClose={() => setCycleStartDayMenuVisible(false)}
-        title={t('selectCycleStartDay')}
-      >
-        <ScrollView
-          style={{ maxHeight: 400 }}
-          showsVerticalScrollIndicator={false}
-        >
-          {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => {
-            const isSelected = cycleStartDay === day;
-            return (
-              <TouchableOpacity
-                key={day}
-                style={[
-                  styles.modalListItem,
-                  { borderColor: theme.colors.outlineVariant },
-                  isSelected && {
-                    backgroundColor: theme.dark
-                      ? addAlpha(theme.colors.primary, 0.16)
-                      : addAlpha(theme.colors.primary, 0.08),
-                  },
-                ]}
-                onPress={() => {
-                  setCycleStartDay(day);
-                  setCycleStartDayMenuVisible(false);
-                }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isSelected }}
-              >
-                <Text
-                  style={{
-                    fontFamily: 'Inter-Medium',
-                    fontWeight: '500',
-                    color: theme.colors.onSurface,
-                  }}
-                >
-                  {t('cycleStartDayFormat').replace('{day}', String(day))}
-                </Text>
-                <View
-                  style={[
-                    styles.radioOuter,
-                    {
-                      borderColor: isSelected
-                        ? theme.colors.primary
-                        : theme.colors.outlineVariant,
-                    },
-                  ]}
-                >
-                  {isSelected && (
-                    <View
-                      style={[
-                        styles.radioInner,
-                        { backgroundColor: theme.colors.primary },
-                      ]}
-                    />
-                  )}
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      </BottomSheet>
+      />
 
       <BottomSheet
         visible={restoreMenuVisible}
@@ -1740,6 +1830,59 @@ const defaultStyles = (theme: AppTheme) =>
       width: 10,
       height: 10,
       borderRadius: 5,
+    },
+    precisionCard: {
+      borderRadius: radius.xl,
+      borderWidth: 1,
+      padding: spacing.md,
+      marginBottom: spacing.md,
+    },
+    precisionHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    precisionTitle: {
+      fontFamily: 'Inter-SemiBold',
+      fontWeight: '600',
+      fontSize: fontScale(13),
+    },
+    precisionSub: {
+      fontSize: fontScale(11),
+      marginTop: 2,
+    },
+    precisionPreviewCol: {
+      alignItems: 'flex-end',
+    },
+    precisionPreviewLabel: {
+      fontSize: fontScale(10),
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    precisionPreviewValue: {
+      fontFamily: 'Inter-SemiBold',
+      fontWeight: '600',
+      fontSize: fontScale(13),
+      marginTop: 2,
+    },
+    precisionOptionsRow: {
+      flexDirection: 'row',
+      gap: spacing.xs,
+    },
+    precisionOptionBtn: {
+      flex: 1,
+      minHeight: 44,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    precisionOptionText: {
+      fontFamily: 'Inter-SemiBold',
+      fontWeight: '600',
+      fontSize: fontScale(14),
     },
     adContainer: {
       position: 'absolute',

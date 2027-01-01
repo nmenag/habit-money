@@ -94,6 +94,7 @@ describe('AnalyticsManager', () => {
       expect.anything(),
       'en',
       'COP',
+      undefined,
     );
   });
 

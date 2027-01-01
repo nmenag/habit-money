@@ -54,6 +54,7 @@ export const AddAccountScreen = () => {
   const archiveAccount = useStore((state) => state.archiveAccount);
   const unarchiveAccount = useStore((state) => state.unarchiveAccount);
   const currency = useStore((state) => state.currency);
+  const currencyPrecisions = useStore((state) => state.currencyPrecisions);
   const accounts = useStore((state) => state.accounts);
   const { t, language, translateName } = useTranslation();
   const theme = useTheme<AppTheme>();
@@ -67,7 +68,10 @@ export const AddAccountScreen = () => {
   );
 
   const activeCurrency = editingAccount?.currency || currency;
-  const currencyPrecision = getCurrencyPrecision(activeCurrency);
+  const currencyPrecision = getCurrencyPrecision(
+    activeCurrency,
+    currencyPrecisions,
+  );
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [name, setName] = useState(
@@ -80,7 +84,7 @@ export const AddAccountScreen = () => {
           editingAccount.currentBalance,
           activeCurrency,
           language,
-          { allowNegative: true },
+          { allowNegative: true, customPrecisions: currencyPrecisions },
         )
       : '',
   );
@@ -139,7 +143,7 @@ export const AddAccountScreen = () => {
       displayBalance,
       activeCurrency,
       language,
-      { allowNegative: true },
+      { allowNegative: true, customPrecisions: currencyPrecisions },
     );
     setDisplayBalance(result.displayValue);
     setBalance(result.numericValue);

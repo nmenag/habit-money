@@ -171,6 +171,21 @@ describe('InsightEngine', () => {
       );
       expect(warning?.message).toContain('KD 12.345');
     });
+
+    it('respects custom currencyPrecisions map in insight messages', () => {
+      const report = createBaseReport();
+      report.hasComparisonData = true;
+      report.comparisonMode = 'absolute';
+      report.absoluteDifference = 150000.25;
+
+      const insights = InsightEngine.generateInsights(report, 'es', 'COP', {
+        COP: 2,
+      });
+      const warning = insights.find(
+        (i) => i.id === 'monthly-comparison-warning-abs',
+      );
+      expect(warning?.message).toContain('$ 150.000,25');
+    });
   });
 
   describe('top category spending', () => {

@@ -405,7 +405,13 @@ describe('dataBackup', () => {
             },
           ],
           budgets: [],
-          settings: [{ id: 'currency', val: 'KWD' }],
+          settings: [
+            { id: 'currency', val: 'KWD' },
+            {
+              id: 'currencyPrecisions',
+              val: JSON.stringify({ COP: 2, KWD: 3 }),
+            },
+          ],
         },
       };
 
@@ -451,6 +457,10 @@ describe('dataBackup', () => {
         '2026-03-02T12:00:00.000',
         'USD precision',
         null,
+      ]);
+      expect(mockPreparedStatement.executeSync).toHaveBeenCalledWith([
+        'currencyPrecisions',
+        JSON.stringify({ COP: 2, KWD: 3 }),
       ]);
     });
   });

@@ -286,6 +286,7 @@ export const AddTransactionScreen = () => {
   const deleteTransaction = useStore((state) => state.deleteTransaction);
   const formatCurrency = useStore((state) => state.formatCurrency);
   const currency = useStore((state) => state.currency);
+  const currencyPrecisions = useStore((state) => state.currencyPrecisions);
   const cycleStartDay = useStore((state) => state.cycleStartDay);
 
   const { t, language, translateName } = useTranslation();
@@ -362,7 +363,10 @@ export const AddTransactionScreen = () => {
     return acc?.currency || currency;
   }, [accounts, selectedAccount, currency]);
 
-  const currencyPrecision = getCurrencyPrecision(activeCurrency);
+  const currencyPrecision = getCurrencyPrecision(
+    activeCurrency,
+    currencyPrecisions,
+  );
 
   const [amount, setAmount] = useState(
     editingTransaction ? Math.abs(Number(editingTransaction.amount)) : 0,
@@ -373,6 +377,7 @@ export const AddTransactionScreen = () => {
       Math.abs(Number(editingTransaction.amount)),
       activeCurrency,
       language,
+      { customPrecisions: currencyPrecisions },
     );
   });
   const [amountError, setAmountError] = useState<CurrencyInputError | null>(
@@ -425,7 +430,11 @@ export const AddTransactionScreen = () => {
       accounts.find((a) => a.id === nextAccountId)?.currency || currency;
     const absAmt = Math.abs(Number(editingTransaction.amount));
     setAmount(absAmt);
-    setDisplayAmount(formatAmountForInput(absAmt, nextCurrency, language));
+    setDisplayAmount(
+      formatAmountForInput(absAmt, nextCurrency, language, {
+        customPrecisions: currencyPrecisions,
+      }),
+    );
     setAmountError(null);
     setNote(editingTransaction.note || '');
     setSelectedAccount(nextAccountId);
@@ -581,7 +590,9 @@ export const AddTransactionScreen = () => {
             ?.currency || currency;
         setAmount(preservedAbs);
         setDisplayAmount(
-          formatAmountForInput(preservedAbs, editAccCurrency, language),
+          formatAmountForInput(preservedAbs, editAccCurrency, language, {
+            customPrecisions: currencyPrecisions,
+          }),
         );
         setAmountError(null);
       }
@@ -792,9 +803,13 @@ export const AddTransactionScreen = () => {
   useEffect(() => {
     setAmountError(null);
     if (amount > 0) {
-      setDisplayAmount(formatAmountForInput(amount, activeCurrency, language));
+      setDisplayAmount(
+        formatAmountForInput(amount, activeCurrency, language, {
+          customPrecisions: currencyPrecisions,
+        }),
+      );
     }
-  }, [activeCurrency]);
+  }, [activeCurrency, currencyPrecisions]);
 
   const onConfirmDate = useCallback((params: { date: Date | undefined }) => {
     setDatePickerOpen(false);
@@ -900,6 +915,7 @@ export const AddTransactionScreen = () => {
       return roundCurrency(
         currBal - getAdjustmentSignedAmount(editingTransaction),
         activeCurrency,
+        currencyPrecisions,
       );
     }
     return currBal;
@@ -909,6 +925,7 @@ export const AddTransactionScreen = () => {
     selectedAccount,
     selectedAccountObj,
     activeCurrency,
+    currencyPrecisions,
   ]);
 
   const resultingAdjustedBalance = useMemo(() => {
@@ -917,12 +934,20 @@ export const AddTransactionScreen = () => {
     return roundCurrency(
       baseBalanceBeforeAdjustment + signedDiff,
       activeCurrency,
+      currencyPrecisions,
     );
-  }, [adjustmentSign, amount, baseBalanceBeforeAdjustment, activeCurrency]);
+  }, [
+    adjustmentSign,
+    amount,
+    baseBalanceBeforeAdjustment,
+    activeCurrency,
+    currencyPrecisions,
+  ]);
 
   const [displayReconcileBalance, setDisplayReconcileBalance] = useState(() =>
     formatAmountForInput(resultingAdjustedBalance, activeCurrency, language, {
       allowNegative: true,
+      customPrecisions: currencyPrecisions,
     }),
   );
 
@@ -930,9 +955,10 @@ export const AddTransactionScreen = () => {
     setDisplayReconcileBalance(
       formatAmountForInput(resultingAdjustedBalance, activeCurrency, language, {
         allowNegative: true,
+        customPrecisions: currencyPrecisions,
       }),
     );
-  }, [params.transaction, selectedAccount]);
+  }, [params.transaction, selectedAccount, currencyPrecisions]);
 
   const handleNewBalanceReconcileChange = useCallback(
     (text: string) => {
@@ -941,7 +967,7 @@ export const AddTransactionScreen = () => {
         displayReconcileBalance,
         activeCurrency,
         language,
-        { allowNegative: true },
+        { allowNegative: true, customPrecisions: currencyPrecisions },
       );
       setDisplayReconcileBalance(result.displayValue);
       setAmountError(result.isValid ? null : (result.errorReason ?? null));
@@ -952,6 +978,7 @@ export const AddTransactionScreen = () => {
         result.numericValue,
         baseBalanceBeforeAdjustment,
         activeCurrency,
+        currencyPrecisions,
       );
       setAdjustmentSign(diff < 0 ? 'negative' : 'positive');
       const absDiff = Math.abs(diff);
@@ -959,7 +986,9 @@ export const AddTransactionScreen = () => {
       setDisplayAmount(
         absDiff === 0
           ? ''
-          : formatAmountForInput(absDiff, activeCurrency, language),
+          : formatAmountForInput(absDiff, activeCurrency, language, {
+              customPrecisions: currencyPrecisions,
+            }),
       );
     },
     [
@@ -967,6 +996,7 @@ export const AddTransactionScreen = () => {
       displayReconcileBalance,
       activeCurrency,
       language,
+      currencyPrecisions,
     ],
   );
 
@@ -1242,10 +1272,12 @@ export const AddTransactionScreen = () => {
                 const nextBal = roundCurrency(
                   baseBalanceBeforeAdjustment + Math.abs(amount),
                   activeCurrency,
+                  currencyPrecisions,
                 );
                 setDisplayReconcileBalance(
                   formatAmountForInput(nextBal, activeCurrency, language, {
                     allowNegative: true,
+                    customPrecisions: currencyPrecisions,
                   }),
                 );
               }}
@@ -1284,10 +1316,12 @@ export const AddTransactionScreen = () => {
                 const nextBal = roundCurrency(
                   baseBalanceBeforeAdjustment - Math.abs(amount),
                   activeCurrency,
+                  currencyPrecisions,
                 );
                 setDisplayReconcileBalance(
                   formatAmountForInput(nextBal, activeCurrency, language, {
                     allowNegative: true,
+                    customPrecisions: currencyPrecisions,
                   }),
                 );
               }}
@@ -1369,6 +1403,7 @@ export const AddTransactionScreen = () => {
                     displayAmount,
                     activeCurrency,
                     language,
+                    { customPrecisions: currencyPrecisions },
                   );
                   setDisplayAmount(result.displayValue);
                   setAmount(result.numericValue);
@@ -1383,10 +1418,12 @@ export const AddTransactionScreen = () => {
                     const nextBal = roundCurrency(
                       baseBalanceBeforeAdjustment + signedDiff,
                       activeCurrency,
+                      currencyPrecisions,
                     );
                     setDisplayReconcileBalance(
                       formatAmountForInput(nextBal, activeCurrency, language, {
                         allowNegative: true,
+                        customPrecisions: currencyPrecisions,
                       }),
                     );
                   }
@@ -1429,7 +1466,10 @@ export const AddTransactionScreen = () => {
                         baseBalanceBeforeAdjustment,
                         activeCurrency,
                         language,
-                        { allowNegative: true },
+                        {
+                          allowNegative: true,
+                          customPrecisions: currencyPrecisions,
+                        },
                       ),
                     );
                   }

@@ -9,6 +9,7 @@ import { getDb } from '../db/schema';
 import { getLast30DaysRange, getMonthRange } from './dateFilters';
 import { getLocalISOString } from './dateUtils';
 import { isAdjustmentTransaction } from './transactionUtils';
+import { CurrencyPrecisionMap, sanitizeCurrencyPrecisions } from './currency';
 
 export function triggerWidgetUpdate() {
   if (Platform.OS !== 'android') return;
@@ -17,6 +18,7 @@ export function triggerWidgetUpdate() {
     let income = 0;
     let expenses = 0;
     let currency = 'COP';
+    let currencyPrecisions: CurrencyPrecisionMap = {};
     let language: 'en' | 'es' = 'en';
     let subtitle = '';
 
@@ -28,6 +30,13 @@ export function triggerWidgetUpdate() {
       );
       if (currencySetting && currencySetting.val) {
         currency = currencySetting.val;
+      }
+
+      const precisionSetting = db.getFirstSync<{ val: string }>(
+        "SELECT val FROM settings WHERE id = 'currencyPrecisions'",
+      );
+      if (precisionSetting && precisionSetting.val) {
+        currencyPrecisions = sanitizeCurrencyPrecisions(precisionSetting.val);
       }
 
       const languageSetting = db.getFirstSync<{ val: string }>(
@@ -117,6 +126,7 @@ export function triggerWidgetUpdate() {
             income={income}
             expenses={expenses}
             currency={currency}
+            currencyPrecisions={currencyPrecisions}
             language={language}
             subtitle={subtitle}
             theme="light"
@@ -127,6 +137,7 @@ export function triggerWidgetUpdate() {
             income={income}
             expenses={expenses}
             currency={currency}
+            currencyPrecisions={currencyPrecisions}
             language={language}
             subtitle={subtitle}
             theme="dark"

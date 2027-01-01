@@ -5,6 +5,7 @@ import {
 } from '../../../i18n/translations';
 import { AnalyticsReport, Insight } from './types';
 import { formatCurrency } from '../../../utils/formatters';
+import { CurrencyPrecisionMap } from '../../../utils/currency';
 import { getLocalISOString } from '../../../utils/dateUtils';
 import { calculateCategoryGrowth } from '../../../utils/categoryGrowth';
 
@@ -16,6 +17,7 @@ export class InsightEngine {
     report: AnalyticsReport,
     language: Language,
     currency: string = 'COP',
+    currencyPrecisions?: CurrencyPrecisionMap,
   ): Insight[] {
     const insights: Insight[] = [];
     const {
@@ -69,7 +71,12 @@ export class InsightEngine {
             title: t.insightMonthlyComparisonTitle,
             message: messageTemplate.replace(
               '{{amount}}',
-              formatCurrency(report.absoluteDifference, currency, language),
+              formatCurrency(
+                report.absoluteDifference,
+                currency,
+                language,
+                currencyPrecisions,
+              ),
             ),
             level: 'warning',
             category: 'comparison',
@@ -88,6 +95,7 @@ export class InsightEngine {
                 Math.abs(report.absoluteDifference),
                 currency,
                 language,
+                currencyPrecisions,
               ),
             ),
             level: 'positive',
@@ -211,7 +219,7 @@ export class InsightEngine {
         title: t.insightProjectionTitle,
         message: t.insightProjectionMessage.replace(
           '{{amount}}',
-          formatCurrency(projection, currency, language),
+          formatCurrency(projection, currency, language, currencyPrecisions),
         ),
         level: 'info',
         category: 'projection',

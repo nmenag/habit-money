@@ -379,13 +379,52 @@ describe('settingsSlice', () => {
     });
   });
 
-  describe('formatCurrency helper', () => {
+  describe('formatCurrency & setCurrencyPrecision helpers', () => {
     it('formats amount using store settings and currency overrides', () => {
-      store.setState({ currency: 'COP', language: 'en' });
+      store.setState({
+        currency: 'COP',
+        language: 'en',
+        currencyPrecisions: {},
+      });
       expect(store.getState().formatCurrency(1000)).toBe('$ 1,000');
-      expect(store.getState().formatCurrency(50, 'USD')).toBe('$ 50');
+      expect(store.getState().formatCurrency(50, 'USD')).toBe('$ 50.00');
       expect(store.getState().formatCurrency(50.25, 'USD')).toBe('$ 50.25');
       expect(store.getState().formatCurrency(12.345, 'KWD')).toBe('KD 12.345');
+    });
+
+    it('persists custom precision per currency and updates formatCurrency immediately', () => {
+      store.setState({
+        currency: 'COP',
+        language: 'es',
+        currencyPrecisions: {},
+      });
+      store.getState().setCurrencyPrecision('COP', 2);
+
+      expect(store.getState().currencyPrecisions).toEqual({ COP: 2 });
+      expect(store.getState().getCurrencyPrecision('COP')).toBe(2);
+      expect(store.getState().getCurrencyPrecision('USD')).toBe(2);
+      expect(store.getState().formatCurrency(150000.25)).toBe('$ 150.000,25');
+      expect(mockDb.runSync).toHaveBeenCalledWith(
+        'INSERT OR REPLACE INTO settings (id, val) VALUES (?, ?)',
+        ['currencyPrecisions', JSON.stringify({ COP: 2 })],
+      );
+
+      store.getState().setCurrencyPrecision('COP', 9);
+      expect(store.getState().currencyPrecisions).toEqual({ COP: 2 });
+    });
+
+    it('initializes ISO default for newly selected currencies while retaining existing custom precisions', () => {
+      store.setState({
+        currency: 'COP',
+        language: 'en',
+        currencyPrecisions: { COP: 2 },
+      });
+
+      store.getState().setCurrency('JPY');
+      expect(store.getState().currencyPrecisions).toEqual({ COP: 2, JPY: 0 });
+
+      store.getState().setCurrency('COP');
+      expect(store.getState().currencyPrecisions).toEqual({ COP: 2, JPY: 0 });
     });
   });
 
