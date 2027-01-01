@@ -34,7 +34,12 @@ import {
   Budget,
 } from '../../../store/useStore';
 import { getLocalISOString } from '../../../utils/dateUtils';
-import { formatNumber } from '../../../utils/formatters';
+import {
+  CurrencyInputError,
+  formatAmountForInput,
+  getCurrencyPrecision,
+  processCurrencyInput,
+} from '../../../utils/currency';
 import { getValidCategoryIcon } from '../../../constants';
 import { AppTheme } from '../../../theme/theme';
 import { getMonthRange, isInRange } from '../../../utils/dateFilters';
@@ -328,45 +333,6 @@ export const AddTransactionScreen = () => {
     () => Boolean(isOriginalAdjustment),
     [isOriginalAdjustment],
   );
-  const isDecimalCurrency =
-    currency !== 'COP' &&
-    currency !== 'CLP' &&
-    currency !== 'PYG' &&
-    currency !== 'XAF';
-
-  const formatNumericValueForInput = useCallback(
-    (val: number, isDecimal: boolean) => {
-      const absVal = Math.abs(val);
-      if (!isDecimal) {
-        return formatNumber(absVal, language);
-      }
-      const decimalSep = language === 'es' ? ',' : '.';
-      const thousandSep = language === 'es' ? '.' : ',';
-      const parts = absVal.toString().split('.');
-      const integerPart = parts[0];
-      const decimalPart = parts[1] ? parts[1].substring(0, 2) : '';
-      const formattedInt = integerPart.replace(
-        /\B(?=(\d{3})+(?!\d))/g,
-        thousandSep,
-      );
-      return decimalPart
-        ? formattedInt + decimalSep + decimalPart
-        : formattedInt;
-    },
-    [language],
-  );
-
-  const [amount, setAmount] = useState(
-    editingTransaction ? Math.abs(Number(editingTransaction.amount)) : 0,
-  );
-  const [displayAmount, setDisplayAmount] = useState(() => {
-    if (!editingTransaction) return '';
-    return formatNumericValueForInput(
-      Math.abs(Number(editingTransaction.amount)),
-      isDecimalCurrency,
-    );
-  });
-  const [note, setNote] = useState(editingTransaction?.note || '');
   const activeAccounts = useMemo(() => {
     return accounts.filter((a) => !a.isArchived);
   }, [accounts]);
@@ -390,6 +356,29 @@ export const AddTransactionScreen = () => {
       accounts[0]?.id ||
       '',
   );
+
+  const activeCurrency = useMemo(() => {
+    const acc = accounts.find((a) => a.id === selectedAccount);
+    return acc?.currency || currency;
+  }, [accounts, selectedAccount, currency]);
+
+  const currencyPrecision = getCurrencyPrecision(activeCurrency);
+
+  const [amount, setAmount] = useState(
+    editingTransaction ? Math.abs(Number(editingTransaction.amount)) : 0,
+  );
+  const [displayAmount, setDisplayAmount] = useState(() => {
+    if (!editingTransaction) return '';
+    return formatAmountForInput(
+      Math.abs(Number(editingTransaction.amount)),
+      activeCurrency,
+      language,
+    );
+  });
+  const [amountError, setAmountError] = useState<CurrencyInputError | null>(
+    null,
+  );
+  const [note, setNote] = useState(editingTransaction?.note || '');
 
   const availableCategories = useMemo(() => {
     return categories.filter(
@@ -430,13 +419,16 @@ export const AddTransactionScreen = () => {
       : Number(editingTransaction.amount);
     setAdjustmentSign(signedAmt < 0 ? 'negative' : 'positive');
 
+    const nextAccountId =
+      editingTransaction.accountId || params.accountId || accounts[0]?.id || '';
+    const nextCurrency =
+      accounts.find((a) => a.id === nextAccountId)?.currency || currency;
     const absAmt = Math.abs(Number(editingTransaction.amount));
     setAmount(absAmt);
-    setDisplayAmount(formatNumericValueForInput(absAmt, isDecimalCurrency));
+    setDisplayAmount(formatAmountForInput(absAmt, nextCurrency, language));
+    setAmountError(null);
     setNote(editingTransaction.note || '');
-    setSelectedAccount(
-      editingTransaction.accountId || params.accountId || accounts[0]?.id || '',
-    );
+    setSelectedAccount(nextAccountId);
     setSelectedCategory(editingTransaction.categoryId || '');
     setSelectedBudget(editingTransaction.budgetId ?? '');
     setSelectedToAccount(
@@ -584,10 +576,14 @@ export const AddTransactionScreen = () => {
         const preservedAbs = Math.abs(
           getAdjustmentSignedAmount(editingTransaction),
         );
+        const editAccCurrency =
+          accounts.find((a) => a.id === editingTransaction.accountId)
+            ?.currency || currency;
         setAmount(preservedAbs);
         setDisplayAmount(
-          formatNumericValueForInput(preservedAbs, isDecimalCurrency),
+          formatAmountForInput(preservedAbs, editAccCurrency, language),
         );
+        setAmountError(null);
       }
 
       const matchingCats = categories.filter(
@@ -611,8 +607,9 @@ export const AddTransactionScreen = () => {
       categories,
       selectedCategory,
       note,
-      formatNumericValueForInput,
-      isDecimalCurrency,
+      accounts,
+      currency,
+      language,
     ],
   );
 
@@ -792,92 +789,12 @@ export const AddTransactionScreen = () => {
     }, true);
   };
 
-  const formatAmountInput = useCallback(
-    (text: string, isDecimal: boolean) => {
-      const thousandSep = language === 'es' ? '.' : ',';
-      const decimalSep = language === 'es' ? ',' : '.';
-
-      if (!isDecimal) {
-        const onlyDigits = text.replace(/\D/g, '');
-        if (onlyDigits === '') return '';
-        return onlyDigits.replace(/\B(?=(\d{3})+(?!\d))/g, thousandSep);
-      } else {
-        const cleanText = text.replace(/[^0-9.,]/g, '');
-        if (cleanText === '') return '';
-
-        const firstSepIdx = cleanText.indexOf(decimalSep);
-
-        if (firstSepIdx === -1) {
-          return cleanText
-            .replace(/\D/g, '')
-            .replace(/\B(?=(\d{3})+(?!\d))/g, thousandSep);
-        } else {
-          const integerPart = cleanText
-            .substring(0, firstSepIdx)
-            .replace(/\D/g, '');
-          const decimalPart = cleanText
-            .substring(firstSepIdx + 1)
-            .replace(/\D/g, '')
-            .substring(0, 2);
-
-          const formattedInt = integerPart.replace(
-            /\B(?=(\d{3})+(?!\d))/g,
-            thousandSep,
-          );
-          return formattedInt + decimalSep + decimalPart;
-        }
-      }
-    },
-    [language],
-  );
-
-  const parseAmountText = useCallback(
-    (formattedText: string, isDecimal: boolean) => {
-      if (formattedText === '') return 0;
-      if (!isDecimal) {
-        const clean = formattedText.replace(/\D/g, '');
-        return clean === '' ? 0 : parseInt(clean, 10);
-      } else {
-        const thousandSep = language === 'es' ? '.' : ',';
-        const decimalSep = language === 'es' ? ',' : '.';
-
-        let clean = formattedText.split(thousandSep).join('');
-        clean = clean.replace(decimalSep, '.');
-
-        const parsed = parseFloat(clean);
-        return isNaN(parsed) ? 0 : parsed;
-      }
-    },
-    [language],
-  );
-
-  const handleAmountChange = (text: string) => {
-    const isDecimal =
-      currency !== 'COP' &&
-      currency !== 'CLP' &&
-      currency !== 'PYG' &&
-      currency !== 'XAF';
-
-    let processedText = text;
-    if (language === 'es' && isDecimal) {
-      if (/\.\d{1,2}$/.test(processedText)) {
-        processedText = processedText.replace(/\.(\d{1,2})$/, ',$1');
-      } else if (processedText.endsWith('.')) {
-        processedText = processedText.slice(0, -1) + ',';
-      }
+  useEffect(() => {
+    setAmountError(null);
+    if (amount > 0) {
+      setDisplayAmount(formatAmountForInput(amount, activeCurrency, language));
     }
-
-    const formatted = formatAmountInput(processedText, isDecimal);
-
-    if (formatted === '') {
-      setDisplayAmount('');
-      setAmount(0);
-      return;
-    }
-
-    setDisplayAmount(formatted);
-    setAmount(parseAmountText(formatted, isDecimal));
-  };
+  }, [activeCurrency]);
 
   const onConfirmDate = useCallback((params: { date: Date | undefined }) => {
     setDatePickerOpen(false);
@@ -982,39 +899,59 @@ export const AddTransactionScreen = () => {
     ) {
       return roundCurrency(
         currBal - getAdjustmentSignedAmount(editingTransaction),
+        activeCurrency,
       );
     }
     return currBal;
-  }, [isEditing, editingTransaction, selectedAccount, selectedAccountObj]);
+  }, [
+    isEditing,
+    editingTransaction,
+    selectedAccount,
+    selectedAccountObj,
+    activeCurrency,
+  ]);
 
   const resultingAdjustedBalance = useMemo(() => {
     const signedDiff =
       adjustmentSign === 'negative' ? -Math.abs(amount) : Math.abs(amount);
-    return roundCurrency(baseBalanceBeforeAdjustment + signedDiff);
-  }, [adjustmentSign, amount, baseBalanceBeforeAdjustment]);
+    return roundCurrency(
+      baseBalanceBeforeAdjustment + signedDiff,
+      activeCurrency,
+    );
+  }, [adjustmentSign, amount, baseBalanceBeforeAdjustment, activeCurrency]);
 
   const [displayReconcileBalance, setDisplayReconcileBalance] = useState(() =>
-    formatNumericValueForInput(resultingAdjustedBalance, isDecimalCurrency),
+    formatAmountForInput(resultingAdjustedBalance, activeCurrency, language, {
+      allowNegative: true,
+    }),
   );
 
   useEffect(() => {
     setDisplayReconcileBalance(
-      formatNumericValueForInput(resultingAdjustedBalance, isDecimalCurrency),
+      formatAmountForInput(resultingAdjustedBalance, activeCurrency, language, {
+        allowNegative: true,
+      }),
     );
   }, [params.transaction, selectedAccount]);
 
   const handleNewBalanceReconcileChange = useCallback(
     (text: string) => {
-      const hasMinus = text.trim().startsWith('-');
-      const formattedInput = formatAmountInput(text, isDecimalCurrency);
-      setDisplayReconcileBalance(
-        hasMinus && formattedInput ? `-${formattedInput}` : formattedInput,
+      const result = processCurrencyInput(
+        text,
+        displayReconcileBalance,
+        activeCurrency,
+        language,
+        { allowNegative: true },
       );
-      const parsedAbs = parseAmountText(formattedInput, isDecimalCurrency);
-      const newBal = hasMinus ? -parsedAbs : parsedAbs;
+      setDisplayReconcileBalance(result.displayValue);
+      setAmountError(result.isValid ? null : (result.errorReason ?? null));
+      if (!result.isValid) {
+        return;
+      }
       const diff = calculateAdjustmentDifference(
-        newBal,
+        result.numericValue,
         baseBalanceBeforeAdjustment,
+        activeCurrency,
       );
       setAdjustmentSign(diff < 0 ? 'negative' : 'positive');
       const absDiff = Math.abs(diff);
@@ -1022,15 +959,14 @@ export const AddTransactionScreen = () => {
       setDisplayAmount(
         absDiff === 0
           ? ''
-          : formatNumericValueForInput(absDiff, isDecimalCurrency),
+          : formatAmountForInput(absDiff, activeCurrency, language),
       );
     },
     [
       baseBalanceBeforeAdjustment,
-      isDecimalCurrency,
-      formatAmountInput,
-      formatNumericValueForInput,
-      parseAmountText,
+      displayReconcileBalance,
+      activeCurrency,
+      language,
     ],
   );
 
@@ -1305,9 +1241,12 @@ export const AddTransactionScreen = () => {
                 setAdjustmentSign('positive');
                 const nextBal = roundCurrency(
                   baseBalanceBeforeAdjustment + Math.abs(amount),
+                  activeCurrency,
                 );
                 setDisplayReconcileBalance(
-                  formatNumericValueForInput(nextBal, isDecimalCurrency),
+                  formatAmountForInput(nextBal, activeCurrency, language, {
+                    allowNegative: true,
+                  }),
                 );
               }}
               activeOpacity={0.8}
@@ -1344,13 +1283,12 @@ export const AddTransactionScreen = () => {
                 setAdjustmentSign('negative');
                 const nextBal = roundCurrency(
                   baseBalanceBeforeAdjustment - Math.abs(amount),
-                );
-                const formattedBal = formatNumericValueForInput(
-                  Math.abs(nextBal),
-                  isDecimalCurrency,
+                  activeCurrency,
                 );
                 setDisplayReconcileBalance(
-                  nextBal < 0 ? `-${formattedBal}` : formattedBal,
+                  formatAmountForInput(nextBal, activeCurrency, language, {
+                    allowNegative: true,
+                  }),
                 );
               }}
               activeOpacity={0.8}
@@ -1417,8 +1355,8 @@ export const AddTransactionScreen = () => {
             >
               <Text style={[styles.currencyText, { color: activeColors.text }]}>
                 {type === 'adjustment'
-                  ? `${adjustmentSign === 'negative' ? '-' : '+'}${currency}`
-                  : currency}
+                  ? `${adjustmentSign === 'negative' ? '-' : '+'}${activeCurrency}`
+                  : activeCurrency}
               </Text>
             </View>
 
@@ -1426,32 +1364,37 @@ export const AddTransactionScreen = () => {
               <RNTextInput
                 value={displayAmount}
                 onChangeText={(text) => {
-                  handleAmountChange(text);
+                  const result = processCurrencyInput(
+                    text,
+                    displayAmount,
+                    activeCurrency,
+                    language,
+                  );
+                  setDisplayAmount(result.displayValue);
+                  setAmount(result.numericValue);
+                  setAmountError(
+                    result.isValid ? null : (result.errorReason ?? null),
+                  );
                   if (type === 'adjustment') {
-                    const formatted = formatAmountInput(
-                      text,
-                      isDecimalCurrency,
-                    );
-                    const parsed = parseAmountText(
-                      formatted,
-                      isDecimalCurrency,
-                    );
                     const signedDiff =
-                      adjustmentSign === 'negative' ? -parsed : parsed;
+                      adjustmentSign === 'negative'
+                        ? -result.numericValue
+                        : result.numericValue;
                     const nextBal = roundCurrency(
                       baseBalanceBeforeAdjustment + signedDiff,
-                    );
-                    const formattedBal = formatNumericValueForInput(
-                      Math.abs(nextBal),
-                      isDecimalCurrency,
+                      activeCurrency,
                     );
                     setDisplayReconcileBalance(
-                      nextBal < 0 ? `-${formattedBal}` : formattedBal,
+                      formatAmountForInput(nextBal, activeCurrency, language, {
+                        allowNegative: true,
+                      }),
                     );
                   }
                 }}
                 editable={true}
-                keyboardType="decimal-pad"
+                keyboardType={
+                  currencyPrecision > 0 ? 'decimal-pad' : 'number-pad'
+                }
                 placeholder={isAmountFocused ? '' : '0'}
                 placeholderTextColor={theme.colors.outlineVariant}
                 accessibilityLabel={t('amount') || 'Amount'}
@@ -1479,15 +1422,15 @@ export const AddTransactionScreen = () => {
                 onPress={() => {
                   setDisplayAmount('');
                   setAmount(0);
+                  setAmountError(null);
                   if (type === 'adjustment') {
-                    const formattedBal = formatNumericValueForInput(
-                      Math.abs(baseBalanceBeforeAdjustment),
-                      isDecimalCurrency,
-                    );
                     setDisplayReconcileBalance(
-                      baseBalanceBeforeAdjustment < 0
-                        ? `-${formattedBal}`
-                        : formattedBal,
+                      formatAmountForInput(
+                        baseBalanceBeforeAdjustment,
+                        activeCurrency,
+                        language,
+                        { allowNegative: true },
+                      ),
                     );
                   }
                 }}
@@ -1508,6 +1451,23 @@ export const AddTransactionScreen = () => {
               </TouchableOpacity>
             )}
           </View>
+          {amountError && (
+            <Text
+              variant="labelSmall"
+              style={{
+                color: activeColors.text,
+                marginTop: 6,
+                textAlign: 'center',
+              }}
+            >
+              {amountError === 'decimals_not_allowed'
+                ? t('decimalsNotAllowed')
+                : t('maxDecimalsExceeded').replace(
+                    '{{count}}',
+                    String(currencyPrecision),
+                  )}
+            </Text>
+          )}
         </View>
 
         {type === 'expense' && (
@@ -1682,7 +1642,9 @@ export const AddTransactionScreen = () => {
                 <RNTextInput
                   value={displayReconcileBalance}
                   onChangeText={handleNewBalanceReconcileChange}
-                  keyboardType="decimal-pad"
+                  keyboardType={
+                    currencyPrecision > 0 ? 'decimal-pad' : 'number-pad'
+                  }
                   accessibilityLabel={t('newActualBalance')}
                   style={{
                     color: theme.colors.primary,
@@ -1912,7 +1874,7 @@ export const AddTransactionScreen = () => {
               }}
               accessibilityRole="button"
               accessibilityState={{ selected: isSelected }}
-              accessibilityLabel={`${translateName(acc.name)}, ${acc.type.toUpperCase()}, ${t('balance' as any) || 'balance'}: ${formatCurrency(acc.currentBalance)}`}
+              accessibilityLabel={`${translateName(acc.name)}, ${acc.type.toUpperCase()}, ${t('balance' as any) || 'balance'}: ${formatCurrency(acc.currentBalance, acc.currency)}`}
               accessibilityHint={
                 t('selectAccountHint' as any) || 'Selects this account'
               }
@@ -1957,7 +1919,7 @@ export const AddTransactionScreen = () => {
                     marginRight: 12,
                   }}
                 >
-                  {formatCurrency(acc.currentBalance)}
+                  {formatCurrency(acc.currentBalance, acc.currency)}
                 </Text>
                 <View
                   style={[

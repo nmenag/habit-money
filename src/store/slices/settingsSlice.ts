@@ -8,6 +8,7 @@ import { AnalyticsReport } from '../../features/insights/services/types';
 import { getLocalDateString } from '../../utils/dateUtils';
 import { getLast30DaysRange, getMonthRange } from '../../utils/dateFilters';
 import { formatCurrency as formatCurrencyUtil } from '../../utils/formatters';
+import { getCurrencySymbol } from '../../utils/currency';
 import { Account, Category, Transaction } from '../types';
 import { useFilterStore } from '../useFilterStore';
 import type { AppStore } from '../useStore';
@@ -17,44 +18,6 @@ import { isAdjustmentTransaction } from '../../utils/transactionUtils';
 
 let analyticsDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let analyticsRequestSeq = 0;
-
-const CURRENCY_SYMBOLS: Record<string, string> = {
-  USD: '$',
-  EUR: '€',
-  GBP: '£',
-  MXN: '$',
-  COP: '$',
-  PEN: 'S/',
-  CLP: '$',
-  CAD: '$',
-  AUD: '$',
-  NZD: '$',
-  ARS: '$',
-  BOB: 'Bs.',
-  CRC: '₡',
-  CUP: '$',
-  DOP: 'RD$',
-  GTQ: 'Q',
-  HNL: 'L',
-  NIO: 'C$',
-  PYG: '₲',
-  UYU: '$U',
-  VES: 'Bs.S',
-  XAF: 'FCFA',
-  INR: '₹',
-  ZAR: 'R',
-  SGD: 'S$',
-  PHP: '₱',
-  NGN: '₦',
-  PKR: '₨',
-  JMD: 'J$',
-  BSD: 'B$',
-  TTD: 'TT$',
-  BZD: 'BZ$',
-  BBD: 'Bds$',
-  KES: 'KSh',
-  GHS: '₵',
-};
 
 export interface SettingsSlice {
   language: Language;
@@ -211,7 +174,7 @@ export const createSettingsSlice: StateCreator<
       categories,
       language: finalLanguage,
       currency: currencySetting?.val || 'COP',
-      currencySymbol: CURRENCY_SYMBOLS[currencySetting?.val || 'COP'] || '$',
+      currencySymbol: getCurrencySymbol(currencySetting?.val || 'COP'),
       themePreference:
         (themeSetting?.val as 'light' | 'dark' | 'system') || 'system',
       cycleStartDay,
@@ -298,7 +261,7 @@ export const createSettingsSlice: StateCreator<
   },
 
   setCurrency: (currency) => {
-    const currencySymbol = CURRENCY_SYMBOLS[currency] || '$';
+    const currencySymbol = getCurrencySymbol(currency);
     set({ currency, currencySymbol });
 
     try {
@@ -350,7 +313,7 @@ export const createSettingsSlice: StateCreator<
         currency,
       ]);
 
-      const currencySymbol = CURRENCY_SYMBOLS[currency] || '$';
+      const currencySymbol = getCurrencySymbol(currency);
       set({ language: lang, currency, currencySymbol, isFirstLaunch: false });
 
       db.runSync('UPDATE accounts SET currency = ?', [currency]);
@@ -413,7 +376,7 @@ export const createSettingsSlice: StateCreator<
 
     analyticsDebounceTimer = setTimeout(async () => {
       try {
-        const { language, cycleStartDay } = get();
+        const { language, cycleStartDay, currency } = get();
 
         const now = new Date();
         const currentCycleRange = getMonthRange(cycleStartDay, now);
@@ -461,6 +424,7 @@ export const createSettingsSlice: StateCreator<
             language,
             activeRange,
             cycleStartDay,
+            currency,
           );
           dReport = report;
         } else {
@@ -469,11 +433,13 @@ export const createSettingsSlice: StateCreator<
               language,
               activeRange,
               cycleStartDay,
+              currency,
             ),
             AnalyticsManager.generateFullReport(
               language,
               dashboardRange,
               cycleStartDay,
+              currency,
             ),
           ]);
         }

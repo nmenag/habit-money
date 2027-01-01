@@ -1,4 +1,5 @@
 import { Transaction, TransactionType } from '../store/types';
+import { getStoragePrecision, roundToPrecision } from './currency';
 
 export const LEGACY_ADJUSTMENT_NOTES = [
   'Balance Adjustment',
@@ -16,15 +17,17 @@ export interface ConvertAdjustmentInput {
   accountId?: string;
 }
 
-export const roundCurrency = (value: number): number => {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
+export const roundCurrency = (value: number, currencyCode?: string): number => {
+  const precision = currencyCode ? getStoragePrecision(currencyCode) : 2;
+  return roundToPrecision(value, precision);
 };
 
 export const calculateAdjustmentDifference = (
   newBalance: number,
   currentBalance: number,
+  currencyCode?: string,
 ): number => {
-  return roundCurrency(newBalance - currentBalance);
+  return roundCurrency(newBalance - currentBalance, currencyCode);
 };
 
 export const isLegacyAdjustment = (tx: {

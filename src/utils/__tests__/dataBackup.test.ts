@@ -363,6 +363,96 @@ describe('dataBackup', () => {
 
       expect(Alert.alert).toHaveBeenCalledWith('error', 'restoreError');
     });
+
+    it('preserves exact 0, 2, and 3 decimal monetary values during restore', async () => {
+      const precisionBackup = {
+        version: 1,
+        data: {
+          accounts: [
+            {
+              id: 'a-kwd',
+              name: 'KWD Wallet',
+              type: 'cash',
+              initialBalance: 100.125,
+              currentBalance: 112.47,
+              color: '#000',
+              currency: 'KWD',
+            },
+          ],
+          categories: [],
+          transactions: [
+            {
+              id: 'tx-kwd',
+              type: 'income',
+              amount: 12.345,
+              categoryId: null,
+              accountId: 'a-kwd',
+              budgetId: null,
+              date: '2026-03-01T12:00:00.000',
+              note: 'KWD precision',
+              toAccountId: null,
+            },
+            {
+              id: 'tx-usd',
+              type: 'expense',
+              amount: 99.95,
+              categoryId: null,
+              accountId: 'a-kwd',
+              budgetId: null,
+              date: '2026-03-02T12:00:00.000',
+              note: 'USD precision',
+              toAccountId: null,
+            },
+          ],
+          budgets: [],
+          settings: [{ id: 'currency', val: 'KWD' }],
+        },
+      };
+
+      (DocumentPicker.getDocumentAsync as jest.Mock).mockResolvedValueOnce({
+        canceled: false,
+        assets: [{ uri: 'file://precision.json' }],
+      });
+      (FileSystem.readAsStringAsync as jest.Mock).mockResolvedValueOnce(
+        JSON.stringify(precisionBackup),
+      );
+
+      await restoreFromJSON(onSuccess, mockT);
+
+      expect(mockPreparedStatement.executeSync).toHaveBeenCalledWith([
+        'a-kwd',
+        'KWD Wallet',
+        'cash',
+        100.125,
+        112.47,
+        '#000',
+        'KWD',
+        0,
+        0,
+      ]);
+      expect(mockPreparedStatement.executeSync).toHaveBeenCalledWith([
+        'tx-kwd',
+        'income',
+        12.345,
+        null,
+        'a-kwd',
+        null,
+        '2026-03-01T12:00:00.000',
+        'KWD precision',
+        null,
+      ]);
+      expect(mockPreparedStatement.executeSync).toHaveBeenCalledWith([
+        'tx-usd',
+        'expense',
+        99.95,
+        null,
+        'a-kwd',
+        null,
+        '2026-03-02T12:00:00.000',
+        'USD precision',
+        null,
+      ]);
+    });
   });
 
   describe('checkBackupReminder', () => {

@@ -158,6 +158,19 @@ describe('InsightEngine', () => {
       );
       expect(positive?.message).toContain('vs. same point last month');
     });
+
+    it('formats absolute difference using the provided currency and precision', () => {
+      const report = createBaseReport();
+      report.hasComparisonData = true;
+      report.comparisonMode = 'absolute';
+      report.absoluteDifference = 12.345;
+
+      const insights = InsightEngine.generateInsights(report, 'en', 'KWD');
+      const warning = insights.find(
+        (i) => i.id === 'monthly-comparison-warning-abs',
+      );
+      expect(warning?.message).toContain('KD 12.345');
+    });
   });
 
   describe('top category spending', () => {

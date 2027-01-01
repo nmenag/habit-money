@@ -383,7 +383,9 @@ describe('settingsSlice', () => {
     it('formats amount using store settings and currency overrides', () => {
       store.setState({ currency: 'COP', language: 'en' });
       expect(store.getState().formatCurrency(1000)).toBe('$ 1,000');
-      expect(store.getState().formatCurrency(50, 'USD')).toBe('$ 50.00');
+      expect(store.getState().formatCurrency(50, 'USD')).toBe('$ 50');
+      expect(store.getState().formatCurrency(50.25, 'USD')).toBe('$ 50.25');
+      expect(store.getState().formatCurrency(12.345, 'KWD')).toBe('KD 12.345');
     });
   });
 

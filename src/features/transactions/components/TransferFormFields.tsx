@@ -9,7 +9,7 @@ interface TransferFormFieldsProps {
   styles: any;
   t: (key: any) => string;
   translateName: (name: string) => string;
-  formatCurrency: (value: number) => string;
+  formatCurrency: (value: number, currencyCode?: string) => string;
   getAccountIcon: (type?: string) => string;
   selectedAccountObj?: Account;
   selectedToAccountObj?: Account;
@@ -46,7 +46,7 @@ export const TransferFormFields = React.memo(
           onPress={() => openAccountSheet('from')}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel={`${t('withdrawFrom') || 'From Account'}: ${selectedAccountObj ? translateName(selectedAccountObj.name) : t('selectAccount')}, ${t('balance') || 'balance'}: ${selectedAccountObj ? formatCurrency(selectedAccountObj.currentBalance) : ''}`}
+          accessibilityLabel={`${t('withdrawFrom') || 'From Account'}: ${selectedAccountObj ? translateName(selectedAccountObj.name) : t('selectAccount')}, ${t('balance') || 'balance'}: ${selectedAccountObj ? formatCurrency(selectedAccountObj.currentBalance, selectedAccountObj.currency) : ''}`}
           accessibilityHint={
             t('changeAccountHint') ||
             'Double tap to select a different source account'
@@ -117,7 +117,10 @@ export const TransferFormFields = React.memo(
               }}
             >
               {selectedAccountObj
-                ? formatCurrency(selectedAccountObj.currentBalance)
+                ? formatCurrency(
+                    selectedAccountObj.currentBalance,
+                    selectedAccountObj.currency,
+                  )
                 : ''}
             </Text>
             <View
@@ -195,7 +198,7 @@ export const TransferFormFields = React.memo(
           onPress={() => openAccountSheet('to')}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel={`${t('depositTo') || 'To Account'}: ${selectedToAccountObj ? translateName(selectedToAccountObj.name) : t('selectAccount')}, ${t('balance') || 'balance'}: ${selectedToAccountObj ? formatCurrency(selectedToAccountObj.currentBalance) : ''}`}
+          accessibilityLabel={`${t('depositTo') || 'To Account'}: ${selectedToAccountObj ? translateName(selectedToAccountObj.name) : t('selectAccount')}, ${t('balance') || 'balance'}: ${selectedToAccountObj ? formatCurrency(selectedToAccountObj.currentBalance, selectedToAccountObj.currency) : ''}`}
           accessibilityHint={
             t('changeAccountHint') ||
             'Double tap to select a different destination account'
@@ -266,7 +269,10 @@ export const TransferFormFields = React.memo(
               }}
             >
               {selectedToAccountObj
-                ? formatCurrency(selectedToAccountObj.currentBalance)
+                ? formatCurrency(
+                    selectedToAccountObj.currentBalance,
+                    selectedToAccountObj.currency,
+                  )
                 : ''}
             </Text>
             <View

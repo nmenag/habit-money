@@ -161,6 +161,7 @@ export class AnalyticsManager {
     language: Language,
     range: DateRange,
     cycleStartDay: number = 1,
+    currency: string = 'COP',
   ): Promise<AnalyticsReport> {
     const currentMonth = await AnalyticsService.getMonthlyMetrics(range);
     const categoryExpenses = await AnalyticsService.getCategoryExpenses(range);
@@ -260,7 +261,11 @@ export class AnalyticsManager {
       insights: [],
     };
 
-    report.insights = InsightEngine.generateInsights(report, language);
+    report.insights = InsightEngine.generateInsights(
+      report,
+      language,
+      currency,
+    );
 
     return report;
   }

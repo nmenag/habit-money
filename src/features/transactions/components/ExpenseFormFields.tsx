@@ -10,7 +10,7 @@ interface ExpenseFormFieldsProps {
   styles: any;
   t: (key: any) => string;
   translateName: (name: string) => string;
-  formatCurrency: (value: number) => string;
+  formatCurrency: (value: number, currencyCode?: string) => string;
   getAccountIcon: (type?: string) => string;
   selectedAccountObj?: Account;
   openAccountSheet: (type: 'from' | 'to') => void;
@@ -56,7 +56,7 @@ export const ExpenseFormFields = React.memo(
           onPress={() => openAccountSheet('from')}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel={`${t('withdrawFrom') || 'Withdraw from'}: ${selectedAccountObj ? translateName(selectedAccountObj.name) : t('selectAccount')}, ${t('balance') || 'balance'}: ${selectedAccountObj ? formatCurrency(selectedAccountObj.currentBalance) : ''}`}
+          accessibilityLabel={`${t('withdrawFrom') || 'Withdraw from'}: ${selectedAccountObj ? translateName(selectedAccountObj.name) : t('selectAccount')}, ${t('balance') || 'balance'}: ${selectedAccountObj ? formatCurrency(selectedAccountObj.currentBalance, selectedAccountObj.currency) : ''}`}
           accessibilityHint={
             t('changeAccountHint') || 'Double tap to select a different account'
           }
@@ -126,7 +126,10 @@ export const ExpenseFormFields = React.memo(
               }}
             >
               {selectedAccountObj
-                ? formatCurrency(selectedAccountObj.currentBalance)
+                ? formatCurrency(
+                    selectedAccountObj.currentBalance,
+                    selectedAccountObj.currency,
+                  )
                 : ''}
             </Text>
             <View

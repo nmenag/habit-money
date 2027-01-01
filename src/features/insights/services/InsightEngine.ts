@@ -15,6 +15,7 @@ export class InsightEngine {
   static generateInsights(
     report: AnalyticsReport,
     language: Language,
+    currency: string = 'COP',
   ): Insight[] {
     const insights: Insight[] = [];
     const {
@@ -68,7 +69,7 @@ export class InsightEngine {
             title: t.insightMonthlyComparisonTitle,
             message: messageTemplate.replace(
               '{{amount}}',
-              formatCurrency(report.absoluteDifference),
+              formatCurrency(report.absoluteDifference, currency, language),
             ),
             level: 'warning',
             category: 'comparison',
@@ -83,7 +84,11 @@ export class InsightEngine {
             title: t.insightMonthlyComparisonTitle,
             message: messageTemplate.replace(
               '{{amount}}',
-              formatCurrency(Math.abs(report.absoluteDifference)),
+              formatCurrency(
+                Math.abs(report.absoluteDifference),
+                currency,
+                language,
+              ),
             ),
             level: 'positive',
             category: 'comparison',
@@ -119,6 +124,7 @@ export class InsightEngine {
         const growth = calculateCategoryGrowth({
           currentSpending: cat.amount,
           previousMonthTotal: prev ? prev.amount : 0,
+          currencyCode: currency,
           language,
         });
         if (
@@ -205,7 +211,7 @@ export class InsightEngine {
         title: t.insightProjectionTitle,
         message: t.insightProjectionMessage.replace(
           '{{amount}}',
-          formatCurrency(projection),
+          formatCurrency(projection, currency, language),
         ),
         level: 'info',
         category: 'projection',

@@ -52,6 +52,8 @@ export const CURRENCIES = [
   { code: 'BBD', name: 'Barbadian Dollar', symbol: 'Bds$', tKey: 'currBBD' },
   { code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', tKey: 'currKES' },
   { code: 'GHS', name: 'Ghanaian Cedi', symbol: '₵', tKey: 'currGHS' },
+  { code: 'JPY', name: 'Japanese Yen', symbol: '¥', tKey: 'currJPY' },
+  { code: 'KWD', name: 'Kuwaiti Dinar', symbol: 'KD', tKey: 'currKWD' },
 ];
 
 export const CATEGORY_ICONS = [
