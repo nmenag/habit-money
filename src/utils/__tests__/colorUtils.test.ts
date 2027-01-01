@@ -96,6 +96,41 @@ describe('colorUtils', () => {
         '#f44336',
       );
     });
+
+    it('preserves yellow on light surfaces and keeps it distinct from orange', () => {
+      const yellowResult = getReadableAccentColor(
+        '#ffc107',
+        '#F8FAFC',
+        '#0F172A',
+      );
+      const orangeResult = getReadableAccentColor(
+        '#ff9800',
+        '#F8FAFC',
+        '#0F172A',
+      );
+      expect(yellowResult).toBe('#ffc107');
+      expect(orangeResult).toBe('#ff9800');
+      expect(yellowResult).not.toBe(orangeResult);
+    });
+
+    it('preserves yellow on dark surfaces', () => {
+      expect(getReadableAccentColor('#ffc107', '#0A110F', '#E2E8F0')).toBe(
+        '#ffc107',
+      );
+    });
+
+    it('guarantees readable contrast for every color in COLORS on light and dark surfaces', () => {
+      COLORS.forEach((c) => {
+        const lightResult = getReadableAccentColor(c, '#F8FAFC', '#0F172A');
+        expect(getContrastRatio(lightResult, '#F8FAFC')).toBeGreaterThanOrEqual(
+          1.5,
+        );
+        const darkResult = getReadableAccentColor(c, '#0A110F', '#E2E8F0');
+        expect(getContrastRatio(darkResult, '#0A110F')).toBeGreaterThanOrEqual(
+          2.0,
+        );
+      });
+    });
   });
 
   describe('addAlpha', () => {

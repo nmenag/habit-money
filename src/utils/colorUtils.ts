@@ -94,18 +94,27 @@ export const getContrastTextColor = (
   return lightContrast >= darkContrast ? lightText : darkText;
 };
 
+const isChromaticColor = ([r, g, b]: [number, number, number]): boolean => {
+  return (Math.max(r, g, b) - Math.min(r, g, b)) / 255 >= 0.15;
+};
+
 export const getReadableAccentColor = (
   color: string | undefined | null,
   surfaceColor: string,
   fallbackColor: string,
   minContrast: number = 2.0,
 ): string => {
-  if (!color || getRelativeLuminance(color) === null) {
+  const rgb = parseColorToRgb(color);
+  if (!rgb) {
     return fallbackColor;
   }
 
-  return getContrastRatio(color, surfaceColor) >= minContrast
-    ? color
+  const effectiveMinContrast = isChromaticColor(rgb)
+    ? Math.min(minContrast, 1.5)
+    : minContrast;
+
+  return getContrastRatio(color as string, surfaceColor) >= effectiveMinContrast
+    ? (color as string)
     : fallbackColor;
 };
 
